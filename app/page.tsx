@@ -784,13 +784,14 @@ export default function Home() {
           return;
         }
 
+        // Reuse the saved device login immediately; server checks can finish in the background.
+        unlock();
         try {
           if (new Date(session.expiresAt) <= new Date()) {
             await refreshLicense(session);
           } else {
             await getLicenseStatus(session.token);
           }
-          unlock();
         } catch (error) {
           if (canRefreshLicense(error)) {
             try {
@@ -819,9 +820,7 @@ export default function Home() {
     };
 
     void validateLicense();
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") void validateLicense();
-    }, LICENSE_RECHECK_MS);
+    const intervalId = window.setInterval(() => void validateLicense(), LICENSE_RECHECK_MS);
     window.addEventListener("focus", recheckWhenVisible);
     document.addEventListener("visibilitychange", recheckWhenVisible);
 
