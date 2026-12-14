@@ -1,4 +1,5 @@
-type PublicChannel = { id: string; pageUrl: string; pageHtml: string };
+type PublicChannel = { pageHtml: string; feedXml: string };
+const countFormatter = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 const youtubeHostPattern = /(^|\.)youtube\.com$/i;
 const channelIdPattern = /^UC[A-Za-z0-9_-]{22}$/;
@@ -28,7 +29,7 @@ function compactCount(value: string | undefined) {
   if (!value) return "—";
   const count = Number(value.replace(/,/g, ""));
   if (!Number.isFinite(count)) return value;
-  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(count);
+  return countFormatter.format(count);
 }
 
 function firstMatch(source: string, patterns: RegExp[]) {
@@ -40,7 +41,7 @@ function firstMatch(source: string, patterns: RegExp[]) {
 }
 
 async function fetchPublicPage(url: string) {
-  const response = await fetch(url, { headers: publicHeaders, redirect: "follow" });
+  const response = await fetch(url, { headers: publicHeaders, redirect: "follow", signal: AbortSignal.timeout(12_000) });
   if (!response.ok) throw new Error("The public YouTube channel page could not be loaded.");
   return response.text();
 }
@@ -52,6 +53,16 @@ function channelIdFromPage(html: string) {
     /["']channelId["']\s*:\s*["'](UC[A-Za-z0-9_-]{22})["']/i,
     /youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})/i,
   ]);
+}
+
+async function fetchFeed(channelId: string) {
+  const url = "https://www.youtube.com/feeds/videos.xml?channel_id=" + encodeURIComponent(channelId);
+  const response = await fetch(url, {
+    headers: { Accept: "application/atom+xml,application/xml" },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error("The channel's public upload feed could not be loaded.");
+  return response.text();
 }
 
 async function resolveChannel(query: string): Promise<PublicChannel> {
@@ -79,27 +90,32 @@ async function resolveChannel(query: string): Promise<PublicChannel> {
     if (parts[0] === "channel" && channelIdPattern.test(parts[1] || "")) channelId = parts[1];
   }
 
-  const pageHtml = await fetchPublicPage(pageUrl).catch((error) => {
-    if (channelId) return "";
-    throw error;
-  });
-  channelId ||= channelIdFromPage(pageHtml);
+  if (channelId) {
+    // An explicit ID lets the feed and optional channel metadata load concurrently.
+    const [pageHtml, feedXml] = await Promise.all([
+      fetchPublicPage(pageUrl).catch(() => ""),
+      fetchFeed(channelId),
+    ]);
+    return { pageHtml, feedXml };
+  }
+  const pageHtml = await fetchPublicPage(pageUrl);
+  channelId = channelIdFromPage(pageHtml);
   if (!channelIdPattern.test(channelId)) throw new Error("That public YouTube channel could not be identified.");
-  return { id: channelId, pageUrl, pageHtml };
+  return { pageHtml, feedXml: await fetchFeed(channelId) };
 }
 
-function channelMetadata(channel: PublicChannel, feedXml: string) {
-  const title = firstMatch(channel.pageHtml, [
+function channelMetadata({ pageHtml, feedXml }: PublicChannel) {
+  const title = firstMatch(pageHtml, [
     /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i,
     /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i,
     /["']channelMetadataRenderer["']\s*:\s*\{[^}]*["']title["']\s*:\s*["']((?:\\.|[^"'])+)["']/i,
   ]) || firstMatch(feedXml, [/<author>\s*<name>([\s\S]*?)<\/name>/i]);
-  const avatarUrl = firstMatch(channel.pageHtml, [
+  const avatarUrl = firstMatch(pageHtml, [
     /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i,
     /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i,
     /["']avatar["']\s*:\s*\{[\s\S]{0,300}?["']url["']\s*:\s*["']((?:\\.|[^"'])+)["']/i,
   ]);
-  const subscriberText = firstMatch(channel.pageHtml, [
+  const subscriberText = firstMatch(pageHtml, [
     /["']subscriberCountText["']\s*:\s*\{[\s\S]{0,160}?["']simpleText["']\s*:\s*["']((?:\\.|[^"'])+)["']/i,
     /["']subscriberCountText["']\s*:\s*\{[\s\S]{0,240}?["']label["']\s*:\s*["']((?:\\.|[^"'])+)["']/i,
   ]).replace(/\s+subscribers?\b/i, "").trim();
@@ -137,14 +153,10 @@ export async function POST(request: Request) {
     if (!query || query.length > 200) return Response.json({ error: "Enter a valid YouTube channel URL, @handle, or channel ID." }, { status: 400 });
 
     const channel = await resolveChannel(query);
-    const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channel.id)}`;
-    const feedResponse = await fetch(feedUrl, { headers: { Accept: "application/atom+xml,application/xml" } });
-    if (!feedResponse.ok) throw new Error("The channel's public upload feed could not be loaded.");
-    const feedXml = await feedResponse.text();
-    const videos = parseVideos(feedXml);
+    const videos = parseVideos(channel.feedXml);
     if (!videos.length) return Response.json({ error: "This channel has no public videos or Shorts to import." }, { status: 404 });
 
-    return Response.json({ channel: channelMetadata(channel, feedXml), videos }, {
+    return Response.json({ channel: channelMetadata(channel), videos }, {
       headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" },
     });
   } catch (error) {

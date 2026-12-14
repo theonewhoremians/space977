@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { functions } from "../../lib/supabase";
 
 type License = {
   id: string;
@@ -58,9 +58,9 @@ export default function AdminPage() {
   const [createdCode, setCreatedCode] = useState("");
   const [busy, setBusy] = useState("");
 
-  const invoke = useCallback(async (name: string, body: unknown) => {
-    if (!supabase) throw new Error("Youtube Insight access service is not configured.");
-    const { data, error } = await supabase.functions.invoke<FunctionResponse>(name, {
+  const invoke = useCallback(async (name: string, body: Record<string, unknown>) => {
+    if (!functions) throw new Error("Youtube Insight access service is not configured.");
+    const { data, error } = await functions.invoke<FunctionResponse>(name, {
       method: "POST",
       body,
       headers: { "x-admin-key": adminKey.trim() },
@@ -166,6 +166,8 @@ export default function AdminPage() {
             <p>Youtube Insight</p>
             <h1>Access Code Admin</h1>
           </div>
+          {/* A full navigation leaves the admin session and avoids shipping a router for this single link. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/">Return to app</a>
         </header>
 

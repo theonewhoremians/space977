@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { functions } from "./supabase";
 
 export type LicenseSession = {
   token: string;
@@ -47,7 +47,6 @@ function sessionCookieAge(session: LicenseSession) {
 function readStorage(key: string) {
   try {
     const value = window.localStorage.getItem(key);
-    if (value !== null) memoryStorage.set(key, value);
     const persisted = value ?? readCookie(key);
     if (persisted !== null) memoryStorage.set(key, persisted);
     return persisted ?? memoryStorage.get(key) ?? null;
@@ -100,15 +99,15 @@ export function licenseHasExpired(session: LicenseSession) {
   return Boolean(session.license.expiresAt && new Date(session.license.expiresAt).getTime() <= Date.now());
 }
 
-async function call<T>(name: string, body?: unknown, method = "POST", token?: string): Promise<T> {
-  if (!supabase) throw new Error("Youtube Insight access service is not configured.");
+async function call<T>(name: string, body?: Record<string, unknown>, method: "POST" | "GET" = "POST", token?: string): Promise<T> {
+  if (!functions) throw new Error("Youtube Insight access service is not configured.");
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), LICENSE_REQUEST_TIMEOUT_MS);
   let data: unknown;
   let error: Error | null;
 
   try {
-    const result = await supabase.functions.invoke(name, {
+    const result = await functions.invoke(name, {
       method,
       body,
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,

@@ -1,12 +1,13 @@
-import { createClient } from "@supabase/supabase-js";
+import { FunctionsClient } from "@supabase/functions-js";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
 
-// The browser only invokes Edge Functions. It never receives privileged keys
-// and has no direct table permissions.
-export const supabase = url && publishableKey
-  ? createClient(url, publishableKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    })
-  : null;
+function createFunctionsClient(baseUrl: string, key: string) {
+  // Legacy anon keys are JWTs. Publishable keys belong only in the apikey header.
+  const headers: Record<string, string> = { apikey: key };
+  if (!key.startsWith("sb_publishable_")) headers.Authorization = "Bearer " + key;
+  return new FunctionsClient(baseUrl.replace(/\/+$/, "") + "/functions/v1", { headers });
+}
+
+export const functions = url && publishableKey ? createFunctionsClient(url, publishableKey) : null;

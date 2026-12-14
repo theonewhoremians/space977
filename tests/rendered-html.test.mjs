@@ -96,8 +96,8 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
   assert.match(page, /gray points for the shadow/);
   assert.doesNotMatch(page, /stroke="rgba\(180,180,180,\.7\)"/);
   assert.match(page, /className="engagement-stats" role="button"/);
-  assert.match(page, /\/ui-icons\/likes-studio-provided\.png/);
-  assert.match(page, /className="provided-like-icon"/);
+  assert.match(page, /<Heart size=\{20\}/);
+  assert.doesNotMatch(page, /likes-studio-provided/);
   assert.doesNotMatch(page, /<span>Notices<\/span><strong><SvgIcon name="detail-info"/);
   assert.match(page, /<h2>Video performance<\/h2>/);
   assert.match(page, /PerformanceRow label="Ranking by views" value=\{video\.ranking\} status="right"/);
@@ -130,4 +130,36 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
   assert.match(youtubeRoute, /comments: "—"/);
   assert.match(styles, /:root h1,\s*:root h2 \{ font-weight:980; \}/);
   assert.match(styles, /:root h3 \{ font-weight:560; \}/);
+});
+
+test("imports an explicit channel ID without waiting on optional metadata", async (t) => {
+  const id = "UC" + "A".repeat(22);
+  let parallel = false;
+  let feedRequested = false;
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    calls.push(url.pathname);
+    if (url.pathname === "/channel/" + id) {
+      await Promise.resolve();
+      parallel = feedRequested;
+      return new Response("", { status: 503 });
+    }
+    assert.equal(url.pathname, "/feeds/videos.xml");
+    assert.equal(url.searchParams.get("channel_id"), id);
+    feedRequested = true;
+    return new Response("<feed><author><name>Demo</name></author>" +
+      [1,2,3,4].map(i => "<entry><title>Video " + i + "</title></entry>").join("") + "</feed>");
+  });
+  const response = await render("/api/youtube-import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ channel: id }),
+  });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(parallel, true);
+  assert.equal(data.channel.title, "Demo");
+  assert.deepEqual(data.videos.map(video => video.title), ["Video 1","Video 2","Video 3"]);
+  assert.equal(calls.length, 2);
 });

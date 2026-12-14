@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./studio.css";
 
 export const metadata: Metadata = {
   title: "Creator Studio Analytics",

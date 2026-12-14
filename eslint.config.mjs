@@ -10,6 +10,12 @@ import tseslint from "typescript-eslint";
 const eslintConfig = defineConfig([
   globalIgnores([
     ".next/**",
+    ".vinext/**",
+    ".wrangler/**",
+    ".pnpm-store/**",
+    "work/**",
+    "outputs/**",
+    "youtube-clone-main/**",
     "dist/**",
     "out/**",
     "build/**",
