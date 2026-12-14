@@ -1,6 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronDown, ChevronRight, CircleHelp, EllipsisVertical, Heart, Info, Search } from "lucide-react";
-import { artwork, type CatalogProps } from "./catalog";
+import type { CatalogProps } from "./catalog";
+import { EditableLineChart } from "./editable-line-chart";
+import { EditableBarChart } from "./editable-bar-chart";
+import { ImageUpload } from "./image-upload";
 import { Carousel, Sparkle, useSwipeTabs } from "./studio-controls";
 
 type ReportProps = CatalogProps & { section: string; onSection: (value: string) => void };
@@ -24,51 +27,53 @@ const longForm: Chart[] = [
   ["Average view duration","3:17",["19:30","13:00","6:30","0:00"],[0,0,0,19,15,4,11,14,6,4,11,10,10,4,53,81,19,16,9,4,72,26,99,4,6,4,4,47]]
 ];
 
-function Graph({chart:[title,value,labels,points]}: {chart: Chart}) {
+function Graph({chart:[title,value,labels,defaultPoints], points, editMode, onChange}: {chart: Chart; points: number[]; editMode: boolean; onChange: (points: number[]) => void}) {
   return <article className="panel line-card"><p>{title}</p><strong>{value}</strong>
     <div className="plot">
       <div>{labels.map(label => <small key={label}>{label}</small>)}</div>
-      <svg viewBox="0 0 270 106" preserveAspectRatio="none" aria-label={title}>
-        {[0,1,2,3].map(i => <path key={i} d={"M0 " + (i * 106 / 3) + "h270"} stroke="#505050"/>)}
-        <polyline points={points.map((n,i) => [270*i/(points.length-1),106-n*1.06].join(",")).join(" ")} stroke="var(--accent)" fill="none" strokeWidth="1.8" strokeLinejoin="round"/>
-      </svg>
+      <EditableLineChart data={points.length ? points : defaultPoints} max={100} color="var(--accent)" editMode={editMode} onChange={onChange} />
       <footer><small>Nov 15</small><small>Dec 12</small></footer>
     </div>
   </article>;
 }
 
-function Charts({data}: {data:Chart[]}) {
-  return <Carousel label="Metrics">{data.map(chart => <Graph key={chart[0]} chart={chart}/>)}</Carousel>;
+function Charts({data, id, catalog}: {data:Chart[]; id: string; catalog: CatalogProps}) {
+  return <Carousel label="Metrics">{data.map(chart => {
+    const graphKey = id + "-" + chart[0];
+    return <Graph key={graphKey} chart={chart} points={catalog.channelGraphs[graphKey] || chart[3]} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange(graphKey, points)} />;
+  })}</Carousel>;
 }
 
-function Bars({variant=0}: {variant?:number}) {
-  const points = [15,14,14,18,11,18,17,17,30,39,27,19,16,14,13,11,12,14,13,12,12,11,17,11,14,13,10,9,20,55,45,38,9,8,10,11,10,10,10,10,10,12,9,6,12,8,4,6];
-  return <div className="bars">{points.map((n,i) => <i key={i} style={{height:(variant ? n*Math.exp(-Math.abs(i-variant*7)*.25) * 2.6 : n) + "%"}}/>)}</div>;
+const defaultBars = [15,14,14,18,11,18,17,17,30,39,27,19,16,14,13,11,12,14,13,12,12,11,17,11,14,13,10,9,20,55,45,38,9,8,10,11,10,10,10,10,10,12,9,6,12,8,4,6];
+
+function barsFor(variant=0) {
+  return variant ? defaultBars.map((value,index) => Math.min(100, Math.round(value * Math.exp(-Math.abs(index-variant*7)*.25) * 2.6))) : defaultBars;
 }
 
 function Panel({title, subtitle="Last 28 days", children, className=""}: {title:string; subtitle?:string; children?:ReactNode; className?:string}) {
   return <article className={"panel " + className}><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}{children}</article>;
 }
 
-type Ranked = [number,string,string?,string?][];
+type Ranked = [number,string,string?][];
 const top: Ranked = [[4,"31.9K"],[9,"24.3K"],[10,"22.6K"],[11,"17.7K"],[7,"15.3K"]];
 const popular: Ranked = [[9,"7"],[2,"4","Unreal Realism 💀💀 | #gta6"],[3,"4","Karm Karne jata hu Kand Hojata..."],[10,"4"],[0,"3","Rotating Bridge in GTA 6 😭😭"]];
-const videos: Ranked = [[19,"141","I Stole The Fast And Furious Supercar","fast"],[16,"91","IGNORING LUCIA while she is...","lucia"],[13,"57"],[15,"53"],[20,"46","Deep Sea Fishing In GTA 6 | #gta6","fishing"]];
+const videos: Ranked = [[19,"141","I Stole The Fast And Furious Supercar"],[16,"91","IGNORING LUCIA while she is..."],[13,"57"],[15,"53"],[20,"46","Deep Sea Fishing In GTA 6 | #gta6"]];
 const realtime: Ranked = [[7,"16.6K"],[1,"11.4K"],[4,"10.9K"],[6,"1.4K"],[8,"1.2K"]];
 
 function Ranking({catalog, rows, live=false, wide=false}: {catalog:CatalogProps;rows:Ranked; live?:boolean;wide?:boolean}) {
-  return <div className={"rankings" + (wide ? " wide" : "")}>{rows.map(([index,metric,label,src],i) =>
-    <button key={i} onClick={() => catalog.openVideo(index)}>
-      <img alt="" src={src ? artwork(src) : catalog.images[index]}/><span>{label || catalog.videos[index].title}</span><strong>{metric}</strong>{live && <Bars variant={i+1}/>}
-    </button>)}</div>;
+  return <div className={"rankings" + (wide ? " wide" : "")}>{rows.map(([index,metric,label],i) =>
+    <div className="ranking-row" key={i}>
+      <ImageUpload src={catalog.images[index]} label={catalog.videos[index].title + " thumbnail"} onChange={src => catalog.onImageChange("video-" + index, src)} className="ranking-image" />
+      <button className="ranking-data" onClick={() => catalog.openVideo(index)}><span>{label || catalog.videos[index].title}</span><strong>{metric}</strong>{live && <EditableBarChart data={catalog.channelGraphs["realtime-ranking-" + i] || barsFor(i+1)} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange("realtime-ranking-" + i,points)}/>}</button>
+    </div>)}</div>;
 }
 function Overview({catalog}: {catalog:CatalogProps}) {
   return <>
-    <Charts data={overview}/>
-    <div className="panel recap"><span>Your weekly recap is here</span><img src={artwork("recap")} alt=""/></div>
+    <Charts data={overview} id="overview" catalog={catalog}/>
+    <div className="panel recap"><span>Your weekly recap is here</span><ImageUpload src={catalog.customImages["weekly-recap"]} label="weekly recap image" onChange={src => catalog.onImageChange("weekly-recap", src)} className="recap-image"/></div>
     <Panel title="Top content" subtitle="Views · Last 28 days"><Ranking catalog={catalog} rows={top}/></Panel>
     <Panel title="Realtime" subtitle="" className="live">
-      <div><strong>44,032</strong><p>Views · 48 hours</p><Bars/></div><Ranking catalog={catalog} rows={realtime} live/>
+      <div><strong>44,032</strong><p>Views · 48 hours</p><EditableBarChart data={catalog.channelGraphs["realtime-bars"] || defaultBars} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange("realtime-bars",points)}/></div><Ranking catalog={catalog} rows={realtime} live/>
     </Panel>
   </>;
 }
@@ -112,7 +117,7 @@ function ByFormat({catalog, format}: {catalog:CatalogProps;format:string}) {
   if (format === "Posts") return <><Report title="Published posts" rows={[["Posts","1"]]}/><Panel title="Top posts"><EmptyReport/></Panel></>;
   if (format === "Playlists") return <Report title="Top playlists" subtitle="Views · Last 28 days" rows={[["GTA 6 shorts","0"],["GTA 6","0"]]}/>;
   const short = format === "Shorts";
-  return <><div className={short ? "" : "long-form"}><Charts data={short ? shorts : longForm}/></div>
+  return <><div className={short ? "" : "long-form"}><Charts data={short ? shorts : longForm} id={"content-" + format.toLowerCase()} catalog={catalog}/></div>
     {short && <Panel title="How viewers engaged">
       <div className="distribution"><i style={{width:"70%"}}/><i style={{width:"30%"}}/></div>
       <div className="split"><div><strong>70.0%</strong><span>Stayed to watch</span></div><div><strong>30.0%</strong><span>Swiped away</span></div></div>
@@ -124,7 +129,7 @@ function ByFormat({catalog, format}: {catalog:CatalogProps;format:string}) {
     </Carousel>
     {!short && <Panel title="Key moments for audience retention" subtitle="Latest videos · Last 365 days">
       <div className="retention-options"><button className="chosen">Intros</button>{["Top moments","Spikes","Dips"].map(item => <button disabled key={item}>{item}</button>)}</div>
-      <small>Still watching at 0:30</small><Ranking catalog={catalog} rows={[[19,"44%",videos[0][2],"fast"]]} wide/>
+      <small>Still watching at 0:30</small><Ranking catalog={catalog} rows={[[19,"44%",videos[0][2]]]} wide/>
     </Panel>}
   </>;
 }
@@ -139,10 +144,10 @@ const watched = [
   ["Jason assist in GTA 6","VIPER · 24.4K views · 6 days ago"],
   ["Jason is built different 💀 #shorts #gta...","Nosux Gaming · 21.8K views · 4 days ago"],
 ];
-function ViewerList({isChannels=false}: {isChannels?:boolean}) {
+function ViewerList({catalog, isChannels=false}: {catalog: CatalogProps; isChannels?:boolean}) {
   return <Panel title={isChannels ? "Channels your audience watches" : "What your audience watches"} subtitle={isChannels ? "Last 28 days" : "Last 7 days"}>
     <div className={"viewers" + (isChannels ? " channels" : "")}>{(isChannels ? channels : watched).map(([title,sub],i) =>
-      <div key={title}><img src={artwork((isChannels ? "channel" : "watched")+i)} alt=""/><div><span>{title}</span><small>{sub}{isChannels && " subscribers"}</small></div></div>)}</div>
+      <div key={title}><ImageUpload src={catalog.customImages[(isChannels ? "channel-" : "watched-") + i]} label={title + " profile image"} onChange={src => catalog.onImageChange((isChannels ? "channel-" : "watched-") + i, src)} className="viewer-image"/><div><span>{title}</span><small>{sub}{isChannels && " subscribers"}</small></div></div>)}</div>
     <small>+10 more</small>
   </Panel>;
 }
@@ -156,7 +161,7 @@ function HeatMap() {
 }
 function Audience({catalog, onGeo}: {catalog:CatalogProps; onGeo:()=>void}) {
   return <>
-    <Charts data={[["Monthly audience","107.5K",["120K","80K","40K","0"],[0,1,2,3,11,14,17,19,20,21,22,28,34,36,38,44,50,55,59,61,64,66,70,73,78,83,90]],subChart]}/>
+    <Charts data={[["Monthly audience","107.5K",["120K","80K","40K","0"],[0,1,2,3,11,14,17,19,20,21,22,28,34,36,38,44,50,55,59,61,64,66,70,73,78,83,90]],subChart]} id="audience" catalog={catalog}/>
     <Panel title="Audience by watch behavior" subtitle="Monthly audience · Dec 12, 2026"><Distribution rows={[["New viewers","98.6%"],["Casual viewers","1.4%"],["Regular viewers","< 0.1%"]]}/></Panel>
     <Carousel label="Popular videos">
       <Panel title="Popular with new viewers" subtitle="Views · Last 28 days"><Ranking rows={top} catalog={catalog}/></Panel>
@@ -172,7 +177,7 @@ function Audience({catalog, onGeo}: {catalog:CatalogProps; onGeo:()=>void}) {
     </div>
     <Report title="Top subtitle/CC languages" subtitle="Views · Last 28 days" rows={[["No subtitles/CC","99.4%"],["English","0.4%"],["Hindi","0.1%"]]}/>
     <Report title="Watch time from subscribers" subtitle="Watch time (hours) · Last 28 days" rows={[["Not subscribed","99.9%"]]}/>
-    <ViewerList/><ViewerList isChannels/>
+    <ViewerList catalog={catalog}/><ViewerList catalog={catalog} isChannels/>
     <Panel title="Formats your viewers watch on YouTube">
       <Breakdown rows={[["Videos","100%"],["Shorts","100%"],["Live","100%"]]}/>
       <footer><small>Nobody watches</small><small>Everybody watches</small></footer>
@@ -194,7 +199,7 @@ function Geography({back}: {back:()=>void}) {
   </div>;
 }
 
-function Trends() {
+function Trends({catalog}: {catalog: CatalogProps}) {
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
   const [savedOnly, setSavedOnly] = useState(false);
@@ -207,7 +212,7 @@ function Trends() {
       {!topics.length && <p>No matching topics</p>}
     </div>
     <div className="s-heading"><h2>Recent videos</h2><ChevronRight/></div>
-    <div className="rail">{["GTA V React to Grand Theft Auto VI | GTA 6 | Jason and Lucia | Gacha ...","Cal Ke Saath Jason Aur Lucia"].map((title,i) => <article key={title}><img src={artwork("trend"+i)} alt=""/><h3>{title}</h3><small>{i ? "The Prolific Gamer" : "God of Reaction Videos · 40.6K views · 2 weeks ago"}</small></article>)}</div>
+    <div className="rail">{["GTA V React to Grand Theft Auto VI | GTA 6 | Jason and Lucia | Gacha ...","Cal Ke Saath Jason Aur Lucia"].map((title,i) => <article key={title}><ImageUpload src={catalog.customImages["trend-" + i]} label={title + " thumbnail"} onChange={src => catalog.onImageChange("trend-" + i, src)} className="trend-image"/><h3>{title}</h3><small>{i ? "The Prolific Gamer" : "God of Reaction Videos · 40.6K views · 2 weeks ago"}</small></article>)}</div>
   </section>;
 }
 
@@ -227,7 +232,7 @@ export function ChannelAnalytics(props: ReportProps) {
       {tab === "Content" && <div className="chip-row rail">{["All","Videos","Shorts","Posts","Playlists"].map(name => <button className={name === format ? "chosen" : ""} key={name} onClick={() => change("Content/" + name)}>{name}</button>)}</div>}
     </div>
     <div key={props.section} className="reports">
-      {tab === "Overview" ? <Overview catalog={props}/> : tab === "Content" ? <ByFormat catalog={props} format={format}/> : tab === "Trends" ? <Trends/> :
+      {tab === "Overview" ? <Overview catalog={props}/> : tab === "Content" ? <ByFormat catalog={props} format={format}/> : tab === "Trends" ? <Trends catalog={props}/> :
       <Audience catalog={props} onGeo={() => {previousScroll.current = document.querySelector(".screen-scroll")?.scrollTop || 0; change("Geography");}}/>}
     </div>
   </div>;

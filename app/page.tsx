@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
-import { artwork, defaultPublishedVideos, otherVideos, type PublishedVideo } from "./catalog";
+import type { FormEvent } from "react";
+import { defaultPublishedVideos, otherVideos, type PublishedVideo } from "./catalog";
+import { EditableBarChart } from "./editable-bar-chart";
+import { EditableLineChart } from "./editable-line-chart";
+import { ImageUpload } from "./image-upload";
 import { Sparkle, useCarousel, useSwipeTabs } from "./studio-controls";
 import { StudioSectionPage } from "./studio";
 import { Bell, Clock, Heart, Search, ChevronRight, ChevronUp } from "lucide-react";
@@ -11,6 +14,8 @@ import { activateLicense, canRefreshLicense, clearLicenseSession, getLicenseStat
 const iconPath = (name: string) => `/ui-icons/${name}.svg`;
 const textStorageKey = "creator-studio-saved-text-v3";
 const cardImageStorageKey = "creator-studio-card-images-v1";
+const imageUploadsStorageKey = "creator-studio-image-uploads-v1";
+const channelGraphStorageKey = "creator-studio-channel-graphs-v1";
 const topGapStorageKey = "creator-studio-phone-top-gap-v1";
 const youtubeImportStorageKey = "creator-studio-youtube-import-v1";
 const PHONE_TOP_GAP_PX = 32;
@@ -66,7 +71,7 @@ function SvgIcon({ name, size, className = "" }: { name: string; size: number; c
   return <img className={`svg-icon ${className}`} src={iconPath(name)} width={size} height={size} alt="" aria-hidden="true" contentEditable={false} draggable={false} data-no-edit="true" />;
 }
 
-function TopHeader({ onSearch, avatarSrc, editMode, topGapEnabled, importing, onToggleEdit, onToggleTopGap, onImportChannel }: { onSearch?: () => void; avatarSrc: string; editMode: boolean; topGapEnabled: boolean; importing: boolean; onToggleEdit: () => void; onToggleTopGap: () => void; onImportChannel: () => void }) {
+function TopHeader({ onSearch, avatarSrc, editMode, topGapEnabled, importing, onToggleEdit, onToggleTopGap, onImportChannel, onAvatarChange }: { onSearch?: () => void; avatarSrc: string; editMode: boolean; topGapEnabled: boolean; importing: boolean; onToggleEdit: () => void; onToggleTopGap: () => void; onImportChannel: () => void; onAvatarChange: (src: string) => void }) {
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,7 +94,7 @@ function TopHeader({ onSearch, avatarSrc, editMode, topGapEnabled, importing, on
 
   return (
     <header className="studio-header">
-      <button className={`studio-brand${editMode ? " editing" : ""}`} type="button" onClick={handleLogoTap} aria-pressed={editMode} aria-label={editMode ? "Double tap to save text changes" : "Double tap to edit page text"} title={editMode ? "Double tap to save" : "Double tap to edit"}>
+      <button className={`studio-brand${editMode ? " editing" : ""}`} type="button" onClick={handleLogoTap} aria-pressed={editMode} aria-label={editMode ? "Double tap to save edits" : "Double tap to edit text and graphs"} title={editMode ? "Double tap to save" : "Double tap to edit"}>
         <img src="/youtube-studio-logo-white.svg" alt="Studio" contentEditable={false} draggable={false} data-no-edit="true" />
       </button>
       <div className="header-actions">
@@ -97,56 +102,17 @@ function TopHeader({ onSearch, avatarSrc, editMode, topGapEnabled, importing, on
         {onSearch && <button type="button" aria-label="Search content" onClick={onSearch}><Search size={26}/></button>}
         <button className={importing ? "channel-importing" : ""} type="button" aria-label={importing ? "Importing YouTube channel" : "Import YouTube channel"} aria-busy={importing} disabled={importing} onClick={onImportChannel}><Bell size={25} strokeWidth={2.1}/></button>
         <Sparkle />
-        <button className="header-avatar" aria-label="Account"><img src={avatarSrc} alt="Channel profile" contentEditable={false} draggable={false} data-no-edit="true" /></button>
+        <ImageUpload src={avatarSrc} label="channel profile picture" onChange={onAvatarChange} className="header-avatar" />
       </div>
     </header>
   );
 }
 
-// The largest preview is 402 CSS pixels wide. Bound the decoded image size
-// and storage cost for large camera uploads while keeping small files intact.
-async function previewBlob(file: File): Promise<Blob> {
-  if (file.size < 256 * 1024 || typeof createImageBitmap !== "function") return file;
-  const image = await createImageBitmap(file);
-  try {
-    const ratio = Math.min(1, 1600 / Math.max(image.width, image.height));
-    if (ratio === 1) return file;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.width * ratio));
-    canvas.height = Math.max(1, Math.round(image.height * ratio));
-    const context = canvas.getContext("2d");
-    if (!context) return file;
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const resized = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.93));
-    return resized && resized.size < file.size ? resized : file;
-  } finally {
-    image.close();
-  }
-}
-
-async function readPreview(event: ChangeEvent<HTMLInputElement>, onChange: (src: string) => void) {
-  const input = event.currentTarget;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    if (typeof reader.result === "string") onChange(reader.result);
-  };
-  reader.readAsDataURL(await previewBlob(file).catch(() => file));
-}
-
-
 function ChannelProfile({ avatarSrc, channelName, subscriberCount, onAvatarChange }: { avatarSrc: string; channelName: string; subscriberCount: string; onAvatarChange: (preview: string) => void }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   return (
     <section className="channel-profile-accurate">
       <div className="avatar-uploader">
-        <button className="large-avatar" type="button" aria-label="Change channel profile picture" onClick={() => fileInputRef.current?.click()}>
-          <img src={avatarSrc} alt="Channel profile" contentEditable={false} draggable={false} data-no-edit="true" />
-        </button>
-        <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => readPreview(event, onAvatarChange)} hidden />
+        <ImageUpload src={avatarSrc} label="channel profile picture" onChange={onAvatarChange} className="large-avatar" />
       </div>
       <div className="channel-copy"><h1>{channelName}</h1><strong>{subscriberCount}</strong><p>Total subscribers</p></div>
     </section>
@@ -192,6 +158,7 @@ type YouTubeImportPayload = {
 };
 
 type VideoGraphData = {
+  realtime: number[];
   views: number[];
   viewsShadow: number[];
   subscribers: number[];
@@ -211,6 +178,7 @@ type VideoGraphData = {
 };
 
 const defaultVideoGraphs: VideoGraphData = {
+  realtime: [26,44],
   views: [0,0,9,21,49,72,86,111,129,139,149,166,189,204,223,245,265,273,287,310,319,337,347,363,381,396,400,402],
   viewsShadow: [0,28,140,176,198,220,292,341,390,418,464,492,520,560],
   subscribers: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -231,23 +199,19 @@ const defaultVideoGraphs: VideoGraphData = {
 
 function PublishedContentCard({ video, initiallyExpanded = false, imageSrc, onImageChange, onOpen }: { video: PublishedVideo; initiallyExpanded?: boolean; imageSrc?: string; onImageChange: (preview: string) => void; onOpen: () => void }) {
   const [expanded, setExpanded] = useState(initiallyExpanded);
-  const imageInputRef = useRef<HTMLInputElement>(null);
 
   return (
     <article className={`latest-card-accurate ${expanded ? "expanded" : "collapsed"}`}>
       <div className="latest-video-row" role="button" tabIndex={0} aria-label={`Open details for ${video.title}`} onClick={onOpen} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpen(); }}>
         <div className="thumbnail-uploader">
-          <button className={`reference-thumb thumb-${video.thumb}${imageSrc ? " has-upload" : " has-reference"}`} type="button" aria-label={`Change thumbnail for ${video.title}`} onClick={(event) => { event.stopPropagation(); imageInputRef.current?.click(); }}>
-            {imageSrc ? <img className="uploaded-thumbnail" src={imageSrc} alt="Video thumbnail" /> : <img className={`reference-sheet reference-sheet-${video.thumb}`} src="/pixel-reference.jpeg" alt="Video thumbnail" />}
-          </button>
-          <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => readPreview(event, onImageChange)} hidden />
+          <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className={`video-thumbnail thumb-${video.thumb}`} imageClassName="uploaded-thumbnail" />
         </div>
         <div><h3>{video.title}</h3><p>{video.metadata}</p></div>
       </div>
       <EngagementStats views={video.views} likes={video.likes} comments={video.comments} expanded={expanded} onToggle={() => setExpanded((value) => !value)} />
       <div className="performance-list">
         <PerformanceRow label="Ranking by views" value={video.ranking} status="right" />
-        <PerformanceRow label="Views" value={video.views} status={video.artwork ? "success" : "down"} />
+        <PerformanceRow label="Views" value={video.views} status={video.isSample ? "success" : "down"} />
         <PerformanceRow label="Average percentage viewed" value={video.average} status={video.average === "—" ? "none" : "down"} />
         <PerformanceRow label="Likes" value={video.average === "—" ? "—" : video.likes} status={video.average === "—" ? "none" : "success"} />
       </div>
@@ -298,8 +262,6 @@ function DashboardPage({ avatarSrc, channelName, subscriberCount, videos, onAvat
 }
 
 function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOpenAnalytics, onComments, onImageChange }: { onComments: () => void; video: PublishedVideo; imageSrc?: string; editMode: boolean; onBack: () => void; onToggleEdit: () => void; onOpenAnalytics: () => void; onImageChange: (preview: string) => void }) {
-  const imageInputRef = useRef<HTMLInputElement>(null);
-
   return (
     <section className={`video-detail-page${editMode ? " page-editing" : ""}`}>
       <header className="detail-toolbar">
@@ -312,14 +274,12 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
         </div>
       </header>
 
-      <button className={video.artwork?.startsWith("short") ? "detail-preview portrait" : "detail-preview"}  type="button" aria-label="Change detail thumbnail" onClick={() => imageInputRef.current?.click()}>
-        {imageSrc ? <img className="detail-uploaded-image" src={imageSrc === artwork("short1") ? artwork("detail") : imageSrc} alt="Video thumbnail" /> : <img className="detail-reference-image" src="/video-detail-reference.jpeg" alt="Video thumbnail" />}
+      <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className="detail-preview" imageClassName="detail-uploaded-image">
         <span className="detail-duration">{video.duration || "0:30"}</span>
-      </button>
-      <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => readPreview(event, onImageChange)} hidden />
+      </ImageUpload>
 
       <div className="detail-copy">
-        <h1>{video.artwork === "short1" ? video.title.replace("1 😭", "1\n😭") : video.title}</h1>
+        <h1>{video.featured ? video.title.replace("1 😭", "1\n😭") : video.title}</h1>
         <p>December 14, 2026 · Published</p>
       </div>
 
@@ -333,7 +293,7 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
         <p>{video.metadata}</p>
         <div className="detail-performance-rows">
           <PerformanceRow label="Ranking by views" value={video.ranking} status="right" />
-          <PerformanceRow label="Views" value={video.artwork === "short1" ? "399" : video.views} status={video.artwork ? "success" : "down"} />
+              <PerformanceRow label="Views" value={video.featured ? "399" : video.views} status={video.isSample ? "success" : "down"} />
           {video.average === "—" ? <>
             <PerformanceRow label="Average percentage viewed" value="—" status="none"/>
             <PerformanceRow label="Likes" value="—" status="none"/>
@@ -349,75 +309,6 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
         <div className="detail-empty-comments"><span>No unresponded comments</span></div>
       </section>
     </section>
-  );
-}
-
-function EditableLineChart({ data, shadowData, max, color, editMode, fill = false, onChange, onShadowChange }: { data: number[]; shadowData?: number[]; max: number; color: string; editMode: boolean; fill?: boolean; onChange: (next: number[]) => void; onShadowChange?: (next: number[]) => void }) {
-  // A drag only redraws this SVG. Commit the final series to the page once.
-  type Drag = { pointer: number; rect: DOMRect; shadow: boolean; values: number[] };
-  const drag = useRef<Drag | null>(null);
-  const [draft, setDraft] = useState<Pick<Drag,"shadow" | "values"> | null>(null);
-  const width = 300;
-  const height = 132;
-  const pointY = (value: number) => height - (Math.min(max, Math.max(0, value)) / max) * height;
-  const seriesPoints = (series: number[]) => series.map((value, index) => [index * width / Math.max(1, series.length - 1), pointY(value)].join(",")).join(" ");
-  const line = draft && !draft.shadow ? draft.values : data;
-  const editableShadow = fill ? (draft?.shadow ? draft.values : shadowData || line) : undefined;
-  const shadowPoints = editableShadow ? seriesPoints(editableShadow) : "";
-  const lowerEdge = max === 570
-    ? seriesPoints([0,38,102,135,152,171,190,204,210,220,220]).split(" ").reverse().join(" ")
-    : width + "," + height;
-
-  function reshapeChart(event: React.PointerEvent<SVGSVGElement>) {
-    const active = drag.current;
-    if (!editMode || !active || event.pointerId !== active.pointer) return;
-    const { rect, values } = active;
-    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    const index = Math.round(x * (values.length - 1));
-    const value = Math.round((1 - y) * max);
-    if (values[index] === value) return;
-    active.values = values.slice();
-    active.values[index] = value;
-    setDraft({ shadow: active.shadow, values: active.values });
-  }
-
-  function startReshaping(event: React.PointerEvent<SVGSVGElement>) {
-    if (!editMode || drag.current) return;
-    event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const y = height * (event.clientY - rect.top) / rect.height;
-    const distance = (series: number[]) => Math.abs(y - pointY(series[Math.round(x * (series.length - 1))]));
-    const shadow = editableShadow && onShadowChange && distance(editableShadow) < distance(data) ? editableShadow : null;
-    drag.current = { pointer: event.pointerId, rect, shadow: !!shadow, values: shadow ?? data };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    reshapeChart(event);
-  }
-
-  function stopReshaping(event: React.PointerEvent<SVGSVGElement>) {
-    const active = drag.current;
-    if (!active || active.pointer !== event.pointerId) return;
-    drag.current = null;
-    setDraft(null);
-    if (active.shadow && onShadowChange) {
-      if (active.values !== shadowData) onShadowChange(active.values);
-    } else if (active.values !== data) onChange(active.values);
-  }
-
-
-  return (
-    <svg className={`editable-line-chart${editMode ? " chart-editing" : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" onPointerDown={startReshaping} onPointerMove={reshapeChart} onLostPointerCapture={stopReshaping} onPointerUp={stopReshaping} onPointerCancel={stopReshaping} aria-label={editMode ? "Editable graph. Drag colored points for the line and gray points for the shadow." : "Analytics graph"}>
-      {[0, 44, 88, 132].map((y) => <line key={y} x1="0" y1={y} x2={width} y2={y} stroke="#555" strokeWidth="1" />)}
-      {fill && <polygon points={`0,${height} ${shadowPoints} ${lowerEdge}`} fill="rgba(120,120,120,.42)" />}
-      <polyline points={seriesPoints(line)} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-      {editMode && editableShadow && onShadowChange && editableShadow.map((value, index) => (
-        <circle className="shadow-graph-point" key={`shadow-${index}`} cx={(index / Math.max(1, editableShadow.length - 1)) * width} cy={pointY(value)} r="5.5" fill="#777" stroke="#f1f1f1" strokeWidth="1.5" />
-      ))}
-      {editMode && line.map((value, index) => (
-        <circle className="line-graph-point" key={index} cx={(index / Math.max(1, line.length - 1)) * width} cy={pointY(value)} r="5.5" fill={color} stroke="#f1f1f1" strokeWidth="1.5" />
-      ))}
-    </svg>
   );
 }
 
@@ -453,8 +344,8 @@ function RetentionNotice() {
 const videoTabs = ["Overview","Reach","Engagement","Audience"] as const;
 type VideoAnalyticsTab = typeof videoTabs[number];
 
-function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode, onBack, onToggleEdit, onAnalyticsTabChange, onGraphChange }: { video: PublishedVideo; imageSrc?: string; graphData: VideoGraphData; analyticsTab: VideoAnalyticsTab; editMode: boolean; onBack: () => void; onToggleEdit: () => void; onAnalyticsTabChange: (tab: VideoAnalyticsTab) => void; onGraphChange: (key: keyof VideoGraphData, data: number[]) => void }) {
-  const currentShort = video.artwork === "short1";
+function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode, onBack, onToggleEdit, onAnalyticsTabChange, onGraphChange, onImageChange }: { video: PublishedVideo; imageSrc?: string; graphData: VideoGraphData; analyticsTab: VideoAnalyticsTab; editMode: boolean; onBack: () => void; onToggleEdit: () => void; onAnalyticsTabChange: (tab: VideoAnalyticsTab) => void; onGraphChange: (key: keyof VideoGraphData, data: number[]) => void; onImageChange: (src: string) => void }) {
+  const currentShort = !!video.featured;
   const views = currentShort ? "402" : video.views;
   const titleTapCountRef = useRef(0);
   const titleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -487,7 +378,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
     <section {...swipe} className="video-analytics-page">
       <header className="video-analytics-header">
         <button type="button" aria-label="Back to pencil page" onClick={onBack}><SvgIcon name="detail-back" size={30} /></button>
-        <img src={imageSrc || "/video-detail-reference.jpeg"} alt="Video thumbnail" />
+        <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className="video-analytics-thumbnail" />
         <button className={editMode ? "analytics-title editing" : "analytics-title"} type="button" onClick={handleTitleTap} aria-label={editMode ? "Double tap to save analytics" : "Double tap to edit analytics"} aria-pressed={editMode}><span>{video.title}</span></button><Sparkle />
       </header>
 
@@ -531,7 +422,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
         </article>}
 
         <article className="analytics-large-card realtime-card">
-          <h2>Realtime</h2><strong>{views}</strong><p>Views · 48 hours</p><div className="recent-bars"><i/><i/></div>
+          <h2>Realtime</h2><strong>{views}</strong><p>Views · 48 hours</p><EditableBarChart data={graphData.realtime} editMode={editMode} onChange={data => onGraphChange("realtime", data)} className="recent-bars" />
         </article>
       </> : analyticsTab === "Reach" ? (
         <section className="reach-page-content">
@@ -638,8 +529,7 @@ export default function Home() {
   const [selectedVideoIndex, setSelectedVideoIndex] = useState<number | null>(null);
   const [videoAnalyticsOpen, setVideoAnalyticsOpen] = useState(false);
   const [videoAnalyticsTab, setVideoAnalyticsTab] = useState<VideoAnalyticsTab>("Overview");
-  const [avatar, setAvatar] = useState({ src: artwork("avatar") });
-  const [cardImages, setCardImages] = useState<(string | null)[]>([]);
+  const [imageUploads, setImageUploads] = useState<Record<string, string>>({});
   const [channelName, setChannelName] = useState("Decoy Playz");
   const [subscriberCount, setSubscriberCount] = useState("69");
   const [publishedVideos, setPublishedVideos] = useState<PublishedVideo[]>(defaultPublishedVideos);
@@ -651,10 +541,12 @@ export default function Home() {
   const [topGapEnabled, setTopGapEnabled] = useState(false);
   const [savedText, setSavedText] = useState<Partial<Record<string, string[]>>>({});
   const [videoGraphs, setVideoGraphs] = useState<Record<number, VideoGraphData>>({});
+  const [channelGraphs, setChannelGraphs] = useState<Record<string, number[]>>({});
   const canvasRef = useRef<HTMLElement>(null);
   const parentScroll = useRef(0);
   const videos = useMemo(() => [...publishedVideos, ...defaultPublishedVideos.slice(publishedVideos.length), ...otherVideos], [publishedVideos]);
-  const images = useMemo(() => videos.map((video, i) => cardImages[i] || (video.artwork ? artwork(video.artwork) : "")), [cardImages, videos]);
+  const images = useMemo(() => videos.map((_, i) => imageUploads[`video-${i}`] || ""), [imageUploads, videos]);
+  const avatar = imageUploads.avatar || "";
   const editContextKey = selectedVideoIndex === null ? [activePage, section || (activePage === "Analytics" ? "Overview" : "")].filter(Boolean).join("-") : videoAnalyticsOpen ? `VideoAnalytics-${selectedVideoIndex}-${videoAnalyticsTab}` : `VideoDetail-${selectedVideoIndex}`;
 
   useEffect(() => {
@@ -736,7 +628,7 @@ export default function Home() {
     if (!root) return [] as HTMLElement[];
     const selector = "h1,h2,h3,p,span,strong,b,small";
     return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((element) =>
-      !element.querySelector(selector) && !element.matches("[data-no-edit]") && !element.closest("[data-no-edit='true']"),
+      !element.querySelector(selector) && !element.matches("[data-no-edit],.image-upload-placeholder") && !element.closest("[data-no-edit='true']"),
     );
   }
 
@@ -759,20 +651,30 @@ export default function Home() {
         const stored = window.localStorage.getItem(textStorageKey);
         if (stored) setSavedText(JSON.parse(stored));
         const storedGraphs = window.localStorage.getItem("creator-studio-video-graphs-v1");
-        if (storedGraphs) setVideoGraphs(JSON.parse(storedGraphs));
+        if (storedGraphs) {
+          const savedGraphs = JSON.parse(storedGraphs) as Record<string, Partial<VideoGraphData>>;
+          setVideoGraphs(Object.fromEntries(Object.entries(savedGraphs).map(([index, data]) => [index, { ...defaultVideoGraphs, ...data }])));
+        }
+        const storedChannelGraphs = window.localStorage.getItem(channelGraphStorageKey);
+        if (storedChannelGraphs) setChannelGraphs(JSON.parse(storedChannelGraphs));
+        const restoredImages = Object.fromEntries(Object.entries(JSON.parse(window.localStorage.getItem(imageUploadsStorageKey) || "{}") as Record<string, unknown>)
+          .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].startsWith("data:image/")));
         const storedCardImages = window.localStorage.getItem(cardImageStorageKey);
         if (storedCardImages) {
           const sources = JSON.parse(storedCardImages) as Array<string | null>;
-          setCardImages(sources);
+          sources.forEach((src, index) => {
+            if (!restoredImages[`video-${index}`] && src?.startsWith("data:image/")) restoredImages[`video-${index}`] = src;
+          });
         }
+        setImageUploads(restoredImages);
+        window.localStorage.setItem(imageUploadsStorageKey, JSON.stringify(restoredImages));
+        window.localStorage.removeItem(cardImageStorageKey);
         const storedImport = window.localStorage.getItem(youtubeImportStorageKey);
         if (storedImport) {
-          const imported = JSON.parse(storedImport) as { channelName: string; subscriberCount: string; avatarSrc: string; videos: PublishedVideo[]; thumbnails: string[] };
+          const imported = JSON.parse(storedImport) as { channelName: string; subscriberCount: string; videos: PublishedVideo[] };
           setChannelName(imported.channelName);
           setSubscriberCount(imported.subscriberCount);
-          setAvatar({ src: imported.avatarSrc });
           setPublishedVideos(imported.videos);
-          if (!storedCardImages) setCardImages(imported.thumbnails);
         }
         setTopGapEnabled(window.localStorage.getItem(topGapStorageKey) === "true");
       } catch {
@@ -889,11 +791,22 @@ export default function Home() {
     });
   }
 
-  function updateCardImage(videoIndex: number, src: string) {
-    const next = [...cardImages];
-    next[videoIndex] = src;
-    setCardImages(next);
-    try { window.localStorage.setItem(cardImageStorageKey, JSON.stringify(next)); } catch { /* Keep uploaded images for this session. */ }
+  function updateImage(key: string, src: string) {
+    const next = { ...imageUploads, [key]: src };
+    setImageUploads(next);
+    try { window.localStorage.setItem(imageUploadsStorageKey, JSON.stringify(next)); } catch { /* Keep uploaded images for this session. */ }
+  }
+
+  function updateChannelGraph(key: string, points: number[]) {
+    const next = { ...channelGraphs, [key]: points };
+    setChannelGraphs(next);
+    try { window.localStorage.setItem(channelGraphStorageKey, JSON.stringify(next)); } catch { /* Keep graph changes for this session. */ }
+  }
+
+  function clearVideoImages() {
+    const next = Object.fromEntries(Object.entries(imageUploads).filter(([key]) => !key.startsWith("video-")));
+    setImageUploads(next);
+    try { window.localStorage.setItem(imageUploadsStorageKey, JSON.stringify(next)); } catch { /* Keep channel images for this session. */ }
   }
 
   async function importYouTubeChannel(event: FormEvent<HTMLFormElement>) {
@@ -922,15 +835,12 @@ export default function Home() {
         average: "—",
         thumb: index + 1,
       }));
-      const thumbnails = payload.videos.slice(0, 3).map((video) => video.thumbnailUrl);
       setChannelName(payload.channel.title);
       setSubscriberCount(payload.channel.subscriberCount);
-      if (payload.channel.avatarUrl) setAvatar({ src: payload.channel.avatarUrl });
       setPublishedVideos(videos);
-      setCardImages(thumbnails);
+      clearVideoImages();
       try {
-        window.localStorage.setItem(cardImageStorageKey, JSON.stringify(thumbnails));
-        window.localStorage.setItem(youtubeImportStorageKey, JSON.stringify({ channelName: payload.channel.title, subscriberCount: payload.channel.subscriberCount, avatarSrc: payload.channel.avatarUrl, videos, thumbnails }));
+        window.localStorage.setItem(youtubeImportStorageKey, JSON.stringify({ channelName: payload.channel.title, subscriberCount: payload.channel.subscriberCount, videos }));
       } catch { /* Keep the imported channel for this session. */ }
       setImportDialogOpen(false);
     } catch (error) {
@@ -994,19 +904,19 @@ export default function Home() {
         </div>
       )}
       <div className="screen-scroll">
-        {selectedVideoIndex === null && !section.startsWith("Geography") && <TopHeader avatarSrc={avatar.src} onSearch={activePage === "Content" ? () => {if (!editMode) setSection("Search");} : undefined} editMode={editMode} topGapEnabled={topGapEnabled} importing={importingChannel} onToggleEdit={toggleTextEditing} onToggleTopGap={toggleTopGap} onImportChannel={() => { setImportError(""); setImportDialogOpen(true); }} />}
+        {selectedVideoIndex === null && !section.startsWith("Geography") && <TopHeader avatarSrc={avatar} onAvatarChange={src => updateImage("avatar", src)} onSearch={activePage === "Content" ? () => {if (!editMode) setSection("Search");} : undefined} editMode={editMode} topGapEnabled={topGapEnabled} importing={importingChannel} onToggleEdit={toggleTextEditing} onToggleTopGap={toggleTopGap} onImportChannel={() => { setImportError(""); setImportDialogOpen(true); }} />}
         <div className="page-content" onClickCapture={event => {
-          if (editMode && selectedVideoIndex === null) event.stopPropagation();
+          if (editMode && selectedVideoIndex === null && !(event.target as Element).closest(".image-upload")) event.stopPropagation();
         }}>
           {selectedVideoIndex !== null ? (
             videoAnalyticsOpen ? (
-              <VideoAnalyticsPage key={videoAnalyticsTab} video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} graphData={videoGraphs[selectedVideoIndex] || defaultVideoGraphs} analyticsTab={videoAnalyticsTab} editMode={editMode} onBack={closeVideoAnalytics} onToggleEdit={toggleTextEditing} onAnalyticsTabChange={setVideoAnalyticsTab} onGraphChange={(key, data) => updateGraph(selectedVideoIndex, key, data)} />
+              <VideoAnalyticsPage key={videoAnalyticsTab} video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} graphData={videoGraphs[selectedVideoIndex] || defaultVideoGraphs} analyticsTab={videoAnalyticsTab} editMode={editMode} onBack={closeVideoAnalytics} onToggleEdit={toggleTextEditing} onAnalyticsTabChange={setVideoAnalyticsTab} onGraphChange={(key, data) => updateGraph(selectedVideoIndex, key, data)} onImageChange={src => updateImage(`video-${selectedVideoIndex}`, src)} />
             ) : (
-              <VideoDetailPage video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} editMode={editMode} onBack={closeVideo} onToggleEdit={toggleTextEditing} onOpenAnalytics={openVideoAnalytics} onComments={() => {if (!editMode) {selectPage("Community");setSection("Comments");}}} onImageChange={src => updateCardImage(selectedVideoIndex, src)} />
+              <VideoDetailPage video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} editMode={editMode} onBack={closeVideo} onToggleEdit={toggleTextEditing} onOpenAnalytics={openVideoAnalytics} onComments={() => {if (!editMode) {selectPage("Community");setSection("Comments");}}} onImageChange={src => updateImage(`video-${selectedVideoIndex}`, src)} />
             )
           ) : activePage === "Dashboard" ? (
-            <DashboardPage avatarSrc={avatar.src} channelName={channelName} subscriberCount={subscriberCount} videos={publishedVideos} onAvatarChange={src => setAvatar({ src })} cardImages={images} onCardImageChange={updateCardImage} onOpenVideo={openVideo} />
-          ) : <StudioSectionPage key={activePage} page={activePage} section={section} onSection={value => {if (!editMode) setSection(value);}} videos={videos} images={images} openVideo={openVideo} avatar={avatar.src} subscribers={subscriberCount} />}
+            <DashboardPage avatarSrc={avatar} channelName={channelName} subscriberCount={subscriberCount} videos={publishedVideos} onAvatarChange={src => updateImage("avatar", src)} cardImages={images} onCardImageChange={(index, src) => updateImage(`video-${index}`, src)} onOpenVideo={openVideo} />
+          ) : <StudioSectionPage key={activePage} page={activePage} section={section} onSection={value => {if (!editMode) setSection(value);}} videos={videos} images={images} openVideo={openVideo} avatar={avatar} subscribers={subscriberCount} editMode={editMode} customImages={imageUploads} onImageChange={updateImage} channelGraphs={channelGraphs} onChannelGraphChange={updateChannelGraph} />}
         </div>
       </div>
       <BottomNavigation active={activePage} onSelect={selectPage} />
