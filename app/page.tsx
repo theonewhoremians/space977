@@ -6,6 +6,7 @@ import { defaultPublishedVideos, otherVideos, type PublishedVideo } from "./cata
 import { EditableBarChart } from "./editable-bar-chart";
 import { EditableLineChart } from "./editable-line-chart";
 import { ImageUpload } from "./image-upload";
+import { PercentageProvider, PercentageText, percentageWidth, usePercentage } from "./percentage";
 import { Sparkle, useCarousel, useSwipeTabs } from "./studio-controls";
 import { StudioSectionPage } from "./studio";
 import { Bell, Clock, Heart, Search, ChevronRight, ChevronUp } from "lucide-react";
@@ -16,56 +17,10 @@ const textStorageKey = "creator-studio-saved-text-v3";
 const cardImageStorageKey = "creator-studio-card-images-v1";
 const imageUploadsStorageKey = "creator-studio-image-uploads-v1";
 const channelGraphStorageKey = "creator-studio-channel-graphs-v1";
+const percentageStorageKey = "creator-studio-percentages-v1";
 const topGapStorageKey = "creator-studio-phone-top-gap-v1";
 const youtubeImportStorageKey = "creator-studio-youtube-import-v1";
 const PHONE_TOP_GAP_PX = 32;
-
-function percentageValue(text: string | null | undefined) {
-  const value = Number.parseFloat((text || "").replace(/[^0-9.-]/g, ""));
-  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
-}
-
-function syncReachPercentageBars(root: Element) {
-  root.querySelectorAll<HTMLElement>(".term-row").forEach((container) => {
-    const percentage = percentageValue(container.querySelector("strong")?.textContent);
-    const bar = container.querySelector<HTMLElement>(".source-progress i");
-    if (bar) bar.style.width = `${percentage}%`;
-  });
-
-  const trafficSegments = root.querySelectorAll<HTMLElement>(".traffic-bar i");
-  root.querySelectorAll<HTMLElement>(".traffic-list > div").forEach((row, index) => {
-    const percentage = percentageValue(row.querySelector("strong")?.textContent);
-    const segment = trafficSegments[index];
-    if (segment) {
-      segment.style.width = `${percentage}%`;
-      segment.style.flex = "0 0 auto";
-    }
-  });
-
-  const engagedSegments = root.querySelectorAll<HTMLElement>(".engaged-bar i");
-  root.querySelectorAll<HTMLElement>(".engaged-values strong").forEach((value, index) => {
-    const segment = engagedSegments[index];
-    if (segment) {
-      segment.style.width = `${percentageValue(value.textContent)}%`;
-      segment.style.flex = "0 0 auto";
-    }
-  });
-
-  root.querySelectorAll<HTMLElement>(".audience-row").forEach((row) => {
-    const percentage = percentageValue(row.querySelector("strong")?.textContent);
-    const bar = row.querySelector<HTMLElement>(".audience-progress i");
-    if (bar) bar.style.width = `${percentage}%`;
-  });
-
-  const deviceSegments = root.querySelectorAll<HTMLElement>(".device-bar i");
-  root.querySelectorAll<HTMLElement>(".device-list > div").forEach((row, index) => {
-    const segment = deviceSegments[index];
-    if (segment) {
-      segment.style.width = `${percentageValue(row.querySelector("strong")?.textContent)}%`;
-      segment.style.flex = "0 0 auto";
-    }
-  });
-}
 
 function SvgIcon({ name, size, className = "" }: { name: string; size: number; className?: string }) {
   return <img className={`svg-icon ${className}`} src={iconPath(name)} width={size} height={size} alt="" aria-hidden="true" contentEditable={false} draggable={false} data-no-edit="true" />;
@@ -329,9 +284,24 @@ function AudiencePercentageCard({ title, subtitle, rows }: { title: string; subt
   return (
     <article className="audience-card audience-percentage-card">
       <h2>{title}</h2><p>{subtitle}</p>
-      <div className="audience-rows">{rows.map(([label, value]) => <div className="audience-row" key={label}><div><span>{label}</span><strong>{value}</strong></div><div className="audience-progress"><i style={{ width: value }} /></div></div>)}</div>
+      <PercentageRows title={title} rows={rows}/>
     </article>
   );
+}
+
+function PercentageRows({title, rows}: {title: string; rows: Array<[string, string]>}) {
+  const percentages = usePercentage();
+  return <div className="audience-rows">{rows.map(([label, value], index) => {
+    const id = `${title}/${index}`;
+    return <div className="audience-row" key={label}><div><span>{label}</span><PercentageText id={id} initial={value} label={label}/></div><div className="audience-progress"><i style={{width: percentageWidth(percentages.get(id, value)) + "%"}}/></div></div>;
+  })}</div>;
+}
+
+function VideoDistribution({id, rows, className}: {id: string; rows: Array<[string,string]>; className: "traffic" | "device" | "engaged"}) {
+  const percentages = usePercentage();
+  const bar = <div className={`${className}-bar`}>{rows.map(([,value], index) => <i key={index} style={{width: percentageWidth(percentages.get(`${id}/${index}`, value)) + "%", flex: "0 0 auto"}}/>)}</div>;
+  if (className === "engaged") return <>{bar}<div className="engaged-values">{rows.map(([label,value], index) => <section key={label}><PercentageText id={`${id}/${index}`} initial={value} label={label}/><span>{label}</span></section>)}</div></>;
+  return <>{bar}<div className={`${className}-list`}>{rows.map(([label,value], index) => <div key={label}><i/><span>{label}</span><PercentageText id={`${id}/${index}`} initial={value} label={label}/></div>)}</div></>;
 }
 
 function RetentionNotice() {
@@ -437,10 +407,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
 
           <article className="reach-card traffic-card">
             <h2>How viewers find this video</h2><p>Views · Since published</p>
-            <div className="traffic-bar" aria-label="Traffic source distribution"><i /><i /><i /><i /><i /></div>
-            <div className="traffic-list">
-              {[["Shorts feed","93.8%"],["Other YouTube features","3.5%"],["YouTube search","2.5%"],["Channel pages","0.2%"],["Other","0.0%"]].map(([name, percent]) => <div key={name}><i/><span>{name}</span><strong>{percent}</strong></div>)}
-            </div>
+            <VideoDistribution id="reach/traffic" className="traffic" rows={[["Shorts feed","93.8%"],["Other YouTube features","3.5%"],["YouTube search","2.5%"],["Channel pages","0.2%"],["Other","0.0%"]]}/>
           </article>
 
           <article className="reach-card playlists-card">
@@ -449,7 +416,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
 
           <article className="reach-card search-terms-card">
             <h2>YouTube search terms</h2><p>Views · Since published</p>
-            {[["hot girls", "10.0%"], ["vespa modified", "10.0%"]].map(([term, value]) => <div className="term-row" key={term}><div><span>{term}</span><strong>{value}</strong></div><div className="source-progress"><i style={{ width: value }} /></div></div>)}
+            <PercentageRows title="reach/search-terms" rows={[["hot girls", "10.0%"], ["vespa modified", "10.0%"]]}/>
           </article>
 
           <article className="reach-card playlists-card">
@@ -475,8 +442,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
           </article>
 
           <article className="engagement-card viewers-engaged-card">
-            <h2>How viewers engaged</h2><p>Since published</p><div className="engaged-bar"><i /><i /></div>
-            <div className="engaged-values"><section><strong>51.0%</strong><span>Stayed to watch</span></section><section><strong>49.0%</strong><span>Swiped away</span></section></div>
+            <h2>How viewers engaged</h2><p>Since published</p><VideoDistribution id="engagement/viewers" className="engaged" rows={[["Stayed to watch","51.0%"],["Swiped away","49.0%"]]}/>
           </article>
 
           {currentShort ? <RetentionNotice/> : <article className="analytics-large-card engagement-retention-card">
@@ -502,8 +468,7 @@ function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode
           <article className="audience-card viewers-also-card"><h2>Viewers also watch</h2><p>Last 90 days</p><span>Not enough data to show this report</span></article>
 
           <article className="audience-card device-card">
-            <h2>Device type</h2><p>Watch time (hours) · Since published</p><div className="device-bar"><i /><i /><i /><i /></div>
-            <div className="device-list"><div><i /><span>Mobile</span><strong>77.8%</strong></div><div><i /><span>Tablet</span><strong>12.6%</strong></div><div><i /><span>Computer</span><strong>4.9%</strong></div><div><i /><span>TV</span><strong>4.5%</strong></div></div>
+            <h2>Device type</h2><p>Watch time (hours) · Since published</p><VideoDistribution id="audience/devices" className="device" rows={[["Mobile","77.8%"],["Tablet","12.6%"],["Computer","4.9%"],["TV","4.5%"]]}/>
           </article>
 
           {["Age","Gender","Top geographies","Top subtitle/CC languages"].map(title => <article className="audience-card audience-report-card" key={title}>
@@ -542,6 +507,7 @@ export default function Home() {
   const [savedText, setSavedText] = useState<Partial<Record<string, string[]>>>({});
   const [videoGraphs, setVideoGraphs] = useState<Record<number, VideoGraphData>>({});
   const [channelGraphs, setChannelGraphs] = useState<Record<string, number[]>>({});
+  const [percentages, setPercentages] = useState<Record<string, string>>({});
   const canvasRef = useRef<HTMLElement>(null);
   const parentScroll = useRef(0);
   const videos = useMemo(() => [...publishedVideos, ...defaultPublishedVideos.slice(publishedVideos.length), ...otherVideos], [publishedVideos]);
@@ -657,6 +623,8 @@ export default function Home() {
         }
         const storedChannelGraphs = window.localStorage.getItem(channelGraphStorageKey);
         if (storedChannelGraphs) setChannelGraphs(JSON.parse(storedChannelGraphs));
+        const storedPercentages = window.localStorage.getItem(percentageStorageKey);
+        if (storedPercentages) setPercentages(JSON.parse(storedPercentages));
         const restoredImages = Object.fromEntries(Object.entries(JSON.parse(window.localStorage.getItem(imageUploadsStorageKey) || "{}") as Record<string, unknown>)
           .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].startsWith("data:image/")));
         const storedCardImages = window.localStorage.getItem(cardImageStorageKey);
@@ -696,12 +664,7 @@ export default function Home() {
   useEffect(() => {
     if (licenseState !== "unlocked") return;
     const values = savedText[editContextKey];
-    // Fresh pages already have the correct text and are non-editable by default.
-    if (!editMode && !values) {
-      const root = canvasRef.current?.querySelector(".video-analytics-page");
-      if (root) syncReachPercentageBars(root);
-      return;
-    }
+    if (!editMode && !values) return;
     const frame = window.requestAnimationFrame(() => {
       const elements = editableElements();
       // Saved text is positional. Only restore it when the stored layout still
@@ -716,8 +679,6 @@ export default function Home() {
         element.contentEditable = editMode ? "true" : "false";
         element.spellcheck = editMode;
       });
-      const root = canvasRef.current?.querySelector(".page-content");
-      if (root && !editMode && videoAnalyticsOpen) syncReachPercentageBars(root);
     });
     return () => window.cancelAnimationFrame(frame);
   }, [licenseState, editContextKey, editMode, savedText, videoAnalyticsOpen]);
@@ -801,6 +762,14 @@ export default function Home() {
     const next = { ...channelGraphs, [key]: points };
     setChannelGraphs(next);
     try { window.localStorage.setItem(channelGraphStorageKey, JSON.stringify(next)); } catch { /* Keep graph changes for this session. */ }
+  }
+
+  function updatePercentage(key: string, value: string) {
+    setPercentages(current => {
+      const next = { ...current, [key]: value };
+      try { window.localStorage.setItem(percentageStorageKey, JSON.stringify(next)); } catch { /* Keep edits for this session. */ }
+      return next;
+    });
   }
 
   function clearVideoImages() {
@@ -905,8 +874,9 @@ export default function Home() {
       )}
       <div className="screen-scroll">
         {selectedVideoIndex === null && !section.startsWith("Geography") && <TopHeader avatarSrc={avatar} onAvatarChange={src => updateImage("avatar", src)} onSearch={activePage === "Content" ? () => {if (!editMode) setSection("Search");} : undefined} editMode={editMode} topGapEnabled={topGapEnabled} importing={importingChannel} onToggleEdit={toggleTextEditing} onToggleTopGap={toggleTopGap} onImportChannel={() => { setImportError(""); setImportDialogOpen(true); }} />}
+        <PercentageProvider scope={selectedVideoIndex === null ? "channel" : `video-${selectedVideoIndex}`} editMode={editMode} values={percentages} update={updatePercentage}>
         <div className="page-content" onClickCapture={event => {
-          if (editMode && selectedVideoIndex === null && !(event.target as Element).closest(".image-upload")) event.stopPropagation();
+          if (editMode && selectedVideoIndex === null && !(event.target as Element).closest(".image-upload,input,[data-edit-control]")) event.stopPropagation();
         }}>
           {selectedVideoIndex !== null ? (
             videoAnalyticsOpen ? (
@@ -916,8 +886,9 @@ export default function Home() {
             )
           ) : activePage === "Dashboard" ? (
             <DashboardPage avatarSrc={avatar} channelName={channelName} subscriberCount={subscriberCount} videos={publishedVideos} onAvatarChange={src => updateImage("avatar", src)} cardImages={images} onCardImageChange={(index, src) => updateImage(`video-${index}`, src)} onOpenVideo={openVideo} />
-          ) : <StudioSectionPage key={activePage} page={activePage} section={section} onSection={value => {if (!editMode) setSection(value);}} videos={videos} images={images} openVideo={openVideo} avatar={avatar} subscribers={subscriberCount} editMode={editMode} customImages={imageUploads} onImageChange={updateImage} channelGraphs={channelGraphs} onChannelGraphChange={updateChannelGraph} />}
+          ) : <StudioSectionPage key={activePage} page={activePage} section={section} onSection={value => {if (!editMode || section === "Geography") setSection(value);}} videos={videos} images={images} openVideo={openVideo} avatar={avatar} subscribers={subscriberCount} editMode={editMode} onToggleEdit={toggleTextEditing} customImages={imageUploads} onImageChange={updateImage} channelGraphs={channelGraphs} onChannelGraphChange={updateChannelGraph} />}
         </div>
+        </PercentageProvider>
       </div>
       <BottomNavigation active={activePage} onSelect={selectPage} />
     </main>

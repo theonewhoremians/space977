@@ -49,6 +49,7 @@ export type CatalogProps = {
   images: string[];
   openVideo: (index: number) => void;
   editMode: boolean;
+  onToggleEdit: () => void;
   customImages: Record<string, string>;
   channelGraphs: Record<string, number[]>;
   onChannelGraphChange: (key: string, points: number[]) => void;

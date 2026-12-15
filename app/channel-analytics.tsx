@@ -4,6 +4,7 @@ import type { CatalogProps } from "./catalog";
 import { EditableLineChart } from "./editable-line-chart";
 import { EditableBarChart } from "./editable-bar-chart";
 import { ImageUpload } from "./image-upload";
+import { PercentageText, SharedLabel, percentageWidth, usePercentage } from "./percentage";
 import { Carousel, Sparkle, useSwipeTabs } from "./studio-controls";
 
 type ReportProps = CatalogProps & { section: string; onSection: (value: string) => void };
@@ -78,20 +79,29 @@ function Overview({catalog}: {catalog:CatalogProps}) {
   </>;
 }
 
-function Breakdown({rows}: {rows: Rows}) {
+function Breakdown({rows, id, geography=false}: {rows: Rows; id: string; geography?: boolean}) {
+  const percentages = usePercentage();
   const num = (value:string) => parseFloat(value.replace(/[^.\d]/g,"")) * (value.endsWith("K") ? 1000 : 1);
-  const total = rows.some(([,v]) => v.endsWith("%")) ? 100 : rows.reduce((acc,[,value]) => acc+num(value),0) || 1;
-  return <div className="breakdown">{rows.map(([label,value]) => <div key={label}>
-    <div><span>{label}</span><strong>{value}</strong></div>
-    <div className="meter"><i style={{width: (num(value) / total * 100) + "%"}}/></div>
+  const values = rows.map(([,value], index) => value.endsWith("%") ? percentages.get(`${id}/${index}`, value) : value);
+  const total = rows.some(([,v]) => v.endsWith("%")) ? 100 : values.reduce((acc,value) => acc+num(value),0) || 1;
+  return <div className="breakdown">{rows.map(([label,value], index) => <div key={index}>
+    <div>{geography ? <SharedLabel id={`${id}/name/${index}`} initial={label}/> : <span>{label}</span>}
+      {value.endsWith("%") ? <PercentageText id={`${id}/${index}`} initial={value} label={label}/> : <strong>{value}</strong>}</div>
+    <div className="meter"><i style={{width: (value.endsWith("%") ? percentageWidth(values[index]) : num(values[index]) / total * 100) + "%"}}/></div>
   </div>)}</div>;
 }
 function Report({title,rows,subtitle}: {title:string;rows:Rows;subtitle?:string}) {
-  return <Panel title={title} subtitle={subtitle}><Breakdown rows={rows}/></Panel>;
+  return <Panel title={title} subtitle={subtitle}><Breakdown rows={rows} id={`report/${title}`}/></Panel>;
 }
-function Distribution({rows}: {rows:Rows}) {
-  return <><div className="distribution">{rows.map(([label,value]) => <i key={label} style={{width:value.replace("< ","")}}/>)}</div>
-    <div className="legend">{rows.map(([label,value]) => <div key={label}><i/><span>{label}{label === "TV" && <small>Co-view rate: 1.56</small>}</span><strong>{value}</strong></div>)}</div></>;
+function Distribution({rows, id}: {rows:Rows; id: string}) {
+  const percentages = usePercentage();
+  return <><div className="distribution">{rows.map(([label,value], index) => <i key={label} style={{width: percentageWidth(percentages.get(`${id}/${index}`, value)) + "%"}}/>)}</div>
+    <div className="legend">{rows.map(([label,value], index) => <div key={label}><i/><span>{label}{label === "TV" && <small>Co-view rate: 1.56</small>}</span><PercentageText id={`${id}/${index}`} initial={value} label={label}/></div>)}</div></>;
+}
+function SplitDistribution({rows, id}: {rows: Rows; id: string}) {
+  const percentages = usePercentage();
+  return <><div className="distribution">{rows.map(([,value], index) => <i key={index} style={{width: percentageWidth(percentages.get(`${id}/${index}`, value)) + "%"}}/>)}</div>
+    <div className="split">{rows.map(([label,value], index) => <div key={label}><PercentageText id={`${id}/${index}`} initial={value} label={label}/><span>{label}</span></div>)}</div></>;
 }
 function EmptyReport({nothing=false}: {nothing?:boolean}) {
   return <div className="empty"><Info size={23}/><span>{nothing ? "Nothing to show for these dates" : "Not enough data to show this report"}</span></div>;
@@ -105,9 +115,9 @@ function AllFormats() {
     </Carousel>
     <Report title="Views" rows={[["Shorts","240.3K"],["Videos","554"]]}/>
     <Report title="Published content" rows={[["Shorts","50"],["Videos","16"],["Posts","1"]]}/>
-    <Panel title="Viewers across formats" subtitle="Returning viewers · Last 28 days"><Distribution rows={[["Shorts only","97%"],["Watching both","2%"],["Videos only","1%"]]}/></Panel>
+    <Panel title="Viewers across formats" subtitle="Returning viewers · Last 28 days"><Distribution id="content/formats" rows={[["Shorts only","97%"],["Watching both","2%"],["Videos only","1%"]]}/></Panel>
     <Panel title="Typical views" subtitle="First 28 days"><EmptyReport/></Panel>
-    <Panel title="How viewers find you" subtitle="Views · Last 28 days"><Distribution rows={[["Shorts feed","96.1%"],["YouTube search","2.5%"],["Other YouTube features","0.9%"],["Channel pages","0.1%"],["Other","0.3%"]]}/></Panel>
+    <Panel title="How viewers find you" subtitle="Views · Last 28 days"><Distribution id="content/discovery" rows={[["Shorts feed","96.1%"],["YouTube search","2.5%"],["Other YouTube features","0.9%"],["Channel pages","0.1%"],["Other","0.3%"]]}/></Panel>
     <Panel title="Top remixed"><EmptyReport/></Panel>
   </>;
 }
@@ -119,8 +129,7 @@ function ByFormat({catalog, format}: {catalog:CatalogProps;format:string}) {
   const short = format === "Shorts";
   return <><div className={short ? "" : "long-form"}><Charts data={short ? shorts : longForm} id={"content-" + format.toLowerCase()} catalog={catalog}/></div>
     {short && <Panel title="How viewers engaged">
-      <div className="distribution"><i style={{width:"70%"}}/><i style={{width:"30%"}}/></div>
-      <div className="split"><div><strong>70.0%</strong><span>Stayed to watch</span></div><div><strong>30.0%</strong><span>Swiped away</span></div></div>
+      <SplitDistribution id="content/engaged" rows={[["Stayed to watch","70.0%"],["Swiped away","30.0%"]]}/>
     </Panel>}
     <Panel title={"Top " + (short ? "Shorts" : "videos")} subtitle="Views · Last 28 days"><Ranking rows={short ? top : videos} catalog={catalog} wide={!short}/></Panel>
     <Carousel label="Discovery">
@@ -162,40 +171,40 @@ function HeatMap() {
 function Audience({catalog, onGeo}: {catalog:CatalogProps; onGeo:()=>void}) {
   return <>
     <Charts data={[["Monthly audience","107.5K",["120K","80K","40K","0"],[0,1,2,3,11,14,17,19,20,21,22,28,34,36,38,44,50,55,59,61,64,66,70,73,78,83,90]],subChart]} id="audience" catalog={catalog}/>
-    <Panel title="Audience by watch behavior" subtitle="Monthly audience · Dec 12, 2026"><Distribution rows={[["New viewers","98.6%"],["Casual viewers","1.4%"],["Regular viewers","< 0.1%"]]}/></Panel>
+    <Panel title="Audience by watch behavior" subtitle="Monthly audience · Dec 12, 2026"><Distribution id="audience/behavior" rows={[["New viewers","98.6%"],["Casual viewers","1.4%"],["Regular viewers","< 0.1%"]]}/></Panel>
     <Carousel label="Popular videos">
       <Panel title="Popular with new viewers" subtitle="Views · Last 28 days"><Ranking rows={top} catalog={catalog}/></Panel>
       <Panel title="Popular with casual viewers" subtitle="Views · Last 28 days"><Ranking rows={popular} catalog={catalog}/></Panel>
       <Panel title="Popular with regular viewers" subtitle="Views · Last 28 days"><EmptyReport nothing/></Panel>
     </Carousel>
     <HeatMap/>
-    <Panel title="Device type" subtitle="Watch time (hours) · Last 28 days"><Distribution rows={[["Mobile","66.1%"],["TV","23.8%"],["Computer","5.5%"],["Tablet","4.4%"]]}/></Panel>
+    <Panel title="Device type" subtitle="Watch time (hours) · Last 28 days"><Distribution id="audience/devices" rows={[["Mobile","66.1%"],["TV","23.8%"],["Computer","5.5%"],["Tablet","4.4%"]]}/></Panel>
     <Report title="Age" subtitle="Last 28 days · Views" rows={[["13–17","10.7%"],["18–24","20.9%"],["25–34","34.7%"],["35–44","22.2%"],["45–54","8.2%"],["55–64","1.8%"],["65+","1.4%"]]}/>
     <Report title="Gender" subtitle="Last 28 days · Views" rows={[["Male","78.4%"],["Female","21.6%"],["User-specified","0.0%"]]}/>
-    <div role="button" tabIndex={0} className="geography-link" onClick={onGeo} onKeyDown={e => {if(e.key === "Enter") onGeo();}}>
-      <Report title="Geography" subtitle="Views · Last 28 days" rows={countries.slice(0,3)}/>
+    <div role="button" tabIndex={0} className="geography-link" onClick={() => {if (!catalog.editMode) onGeo();}} onKeyDown={e => {if(e.key === "Enter" && e.target === e.currentTarget && !catalog.editMode) onGeo();}}>
+      <Panel title="Geography" subtitle="Views · Last 28 days"><Breakdown id="geography" geography rows={countries.slice(0,3)}/></Panel>
     </div>
     <Report title="Top subtitle/CC languages" subtitle="Views · Last 28 days" rows={[["No subtitles/CC","99.4%"],["English","0.4%"],["Hindi","0.1%"]]}/>
     <Report title="Watch time from subscribers" subtitle="Watch time (hours) · Last 28 days" rows={[["Not subscribed","99.9%"]]}/>
     <ViewerList catalog={catalog}/><ViewerList catalog={catalog} isChannels/>
     <Panel title="Formats your viewers watch on YouTube">
-      <Breakdown rows={[["Videos","100%"],["Shorts","100%"],["Live","100%"]]}/>
+      <Breakdown id="audience/formats" rows={[["Videos","100%"],["Shorts","100%"],["Live","100%"]]}/>
       <footer><small>Nobody watches</small><small>Everybody watches</small></footer>
     </Panel>
   </>;
 }
 
-function Geography({back}: {back:()=>void}) {
+function Geography({back, editMode, onToggleEdit}: {back:()=>void; editMode:boolean; onToggleEdit:()=>void}) {
   const [type,setType] = useState("All");
   const [period,setPeriod] = useState("28D");
   return <div className="geography">
-    <div className="inner-toolbar"><button onClick={back} aria-label="Back to audience"><ArrowLeft size={28}/></button>Geography<Sparkle/></div>
+    <div className="inner-toolbar"><button data-edit-control="true" onClick={() => {if (editMode) onToggleEdit(); back();}} aria-label="Back to audience"><ArrowLeft size={28}/></button>Geography<button data-edit-control="true" className="geography-edit" onClick={onToggleEdit}>{editMode ? "Save" : "Edit"}</button><Sparkle/></div>
     <div className="chip-row rail">
       <label>{period}<ChevronDown size={18}/><select aria-label="Date range" value={period} onChange={e => setPeriod(e.target.value)}>{["7D","28D","90D"].map(p => <option key={p}>{p}</option>)}</select></label>
       {["All","Videos","Shorts"].map(item => <button className={type === item ? "chosen" : ""} key={item} onClick={() => setType(item)}>{item}</button>)}
     </div>
     <footer><small>{period === "28D" ? "Nov 15 – Dec 12, 2026" : "Last " + parseInt(period) + " days"}</small><small>Views</small></footer>
-    {period === "28D" && type === "All" ? <Breakdown rows={countries}/> : <EmptyReport/>}
+    {period === "28D" && type === "All" ? <Breakdown id="geography" geography rows={countries}/> : <EmptyReport/>}
   </div>;
 }
 
@@ -225,7 +234,7 @@ export function ChannelAnalytics(props: ReportProps) {
   };
   const tabs = ["Overview","Content","Audience","Trends"];
   const swipe = useSwipeTabs(tabs,tab,change);
-  if (tab === "Geography") return <Geography back={() => change("Audience",previousScroll.current)}/>;
+  if (tab === "Geography") return <Geography editMode={props.editMode} onToggleEdit={props.onToggleEdit} back={() => change("Audience",previousScroll.current)}/>;
   return <div {...swipe} className={"report report-" + tab}>
     <div className="report-header" data-no-edit="true">
       <nav aria-label="Channel analytics sections">{tabs.map(name => <button aria-current={tab === name ? "page" : undefined} key={name} onClick={() => change(name)}>{name}</button>)}</nav>

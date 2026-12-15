@@ -175,9 +175,9 @@
 .breakdown > div > div:first-child { display:flex; justify-content:space-between; gap:18px; }
 .meter,.meter i { display:block; height:7px; background:#363636; border-radius:6px; }
 .meter { margin-top:8px; }
-.meter i { background:var(--accent); min-width:7px; }
+.meter i { background:var(--accent); min-width:0; }
 .distribution { display:flex; gap:2px; height:13px; border-radius:8px; overflow:hidden; margin-top:17px; }
-.distribution > i { min-width:6px; }
+.distribution > i { flex:0 0 auto; min-width:0; }
 .distribution i:first-child,.legend > div:first-child i { background:#e6d7f2; }
 .distribution i:nth-child(2),.legend > div:nth-child(2) i { background:#c270e9; }
 .distribution i:nth-child(3),.legend > div:nth-child(3) i { background:#9d46d4; }
@@ -288,7 +288,15 @@
 .audience-page-content .engagement-metric-card { height:255px; }
 .engagement-page-content .retention-notice { margin-top:17px; }
 .engagement-page-content .hype-card > div section + section { border-left:1px solid #393939; padding-left:35px; }
-.text-edit-mode .studio-page button:not(.image-upload):not(:has([contenteditable=true])) { pointer-events:none; }
+.text-edit-mode .studio-page button:not(.image-upload):not([data-edit-control]):not(:has([contenteditable=true])) { pointer-events:none; }
+.geography .geography-edit { margin-left:auto; font-size:16px; padding:6px 12px; border:1px solid #555; border-radius:18px; }
+.geography .geography-edit + .sparkle { margin-left:0; }
+.percentage-text input,.shared-label input { color:inherit; font:inherit; background:#303030; border:1px solid #777; border-radius:4px; padding:2px 4px; min-width:0; }
+.percentage-text input { width:6em; text-align:right; }
+.shared-label input { width:100%; }
+.search-terms-card .audience-rows { gap:18px; margin-top:18px; }
+.search-terms-card .audience-progress { margin-top:9px; background:#454545; }
+.search-terms-card .audience-progress i { background:#6254db; }
 
 
 .long-form .line-card { height:276px; }
