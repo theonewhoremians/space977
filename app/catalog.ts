@@ -53,7 +53,7 @@ export type CatalogProps = {
   customImages: Record<string, string>;
   channelGraphs: Record<string, number[]>;
   onChannelGraphChange: (key: string, points: number[]) => void;
-  onImageChange: (key: string, src: string) => void;
+  onImageChange: (key: string, file: File) => void;
 };
 
 

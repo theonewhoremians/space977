@@ -45,7 +45,7 @@ export function PercentageText({ id, initial, label }: { id: string; initial: st
     }}
     onBlur={() => percentages.update(id, `${percentageWidth(value)}%`)}
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-  /> : value}</strong>;
+  /> : value.endsWith("%") ? value : `${percentageWidth(value)}%`}</strong>;
 }
 
 export function SharedLabel({ id, initial }: { id: string; initial: string }) {

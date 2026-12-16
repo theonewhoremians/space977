@@ -6,6 +6,7 @@ import { EditableBarChart } from "./editable-bar-chart";
 import { ImageUpload } from "./image-upload";
 import { PercentageText, SharedLabel, percentageWidth, usePercentage } from "./percentage";
 import { Carousel, Sparkle, useSwipeTabs } from "./studio-controls";
+import { useStudioValue } from "./studio-storage";
 
 type ReportProps = CatalogProps & { section: string; onSection: (value: string) => void };
 type Rows = [string, string][];
@@ -64,14 +65,14 @@ const realtime: Ranked = [[7,"16.6K"],[1,"11.4K"],[4,"10.9K"],[6,"1.4K"],[8,"1.2
 function Ranking({catalog, rows, live=false, wide=false}: {catalog:CatalogProps;rows:Ranked; live?:boolean;wide?:boolean}) {
   return <div className={"rankings" + (wide ? " wide" : "")}>{rows.map(([index,metric,label],i) =>
     <div className="ranking-row" key={i}>
-      <ImageUpload src={catalog.images[index]} label={catalog.videos[index].title + " thumbnail"} onChange={src => catalog.onImageChange("video-" + index, src)} className="ranking-image" />
+      <ImageUpload src={catalog.images[index]} label={catalog.videos[index].title + " thumbnail"} onChange={file => catalog.onImageChange("video-" + index, file)} className="ranking-image" />
       <button className="ranking-data" onClick={() => catalog.openVideo(index)}><span>{label || catalog.videos[index].title}</span><strong>{metric}</strong>{live && <EditableBarChart data={catalog.channelGraphs["realtime-ranking-" + i] || barsFor(i+1)} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange("realtime-ranking-" + i,points)}/>}</button>
     </div>)}</div>;
 }
 function Overview({catalog}: {catalog:CatalogProps}) {
   return <>
     <Charts data={overview} id="overview" catalog={catalog}/>
-    <div className="panel recap"><span>Your weekly recap is here</span><ImageUpload src={catalog.customImages["weekly-recap"]} label="weekly recap image" onChange={src => catalog.onImageChange("weekly-recap", src)} className="recap-image"/></div>
+    <div className="panel recap"><span>Your weekly recap is here</span><ImageUpload src={catalog.customImages["weekly-recap"]} label="weekly recap image" onChange={file => catalog.onImageChange("weekly-recap", file)} className="recap-image"/></div>
     <Panel title="Top content" subtitle="Views · Last 28 days"><Ranking catalog={catalog} rows={top}/></Panel>
     <Panel title="Realtime" subtitle="" className="live">
       <div><strong>44,032</strong><p>Views · 48 hours</p><EditableBarChart data={catalog.channelGraphs["realtime-bars"] || defaultBars} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange("realtime-bars",points)}/></div><Ranking catalog={catalog} rows={realtime} live/>
@@ -156,7 +157,7 @@ const watched = [
 function ViewerList({catalog, isChannels=false}: {catalog: CatalogProps; isChannels?:boolean}) {
   return <Panel title={isChannels ? "Channels your audience watches" : "What your audience watches"} subtitle={isChannels ? "Last 28 days" : "Last 7 days"}>
     <div className={"viewers" + (isChannels ? " channels" : "")}>{(isChannels ? channels : watched).map(([title,sub],i) =>
-      <div key={title}><ImageUpload src={catalog.customImages[(isChannels ? "channel-" : "watched-") + i]} label={title + " profile image"} onChange={src => catalog.onImageChange((isChannels ? "channel-" : "watched-") + i, src)} className="viewer-image"/><div><span>{title}</span><small>{sub}{isChannels && " subscribers"}</small></div></div>)}</div>
+      <div key={title}><ImageUpload src={catalog.customImages[(isChannels ? "channel-" : "watched-") + i]} label={title + " profile image"} onChange={file => catalog.onImageChange((isChannels ? "channel-" : "watched-") + i, file)} className="viewer-image"/><div><span>{title}</span><small>{sub}{isChannels && " subscribers"}</small></div></div>)}</div>
     <small>+10 more</small>
   </Panel>;
 }
@@ -210,18 +211,18 @@ function Geography({back, editMode, onToggleEdit}: {back:()=>void; editMode:bool
 
 function Trends({catalog}: {catalog: CatalogProps}) {
   const [query, setQuery] = useState("");
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useStudioValue<string[]>("creator-studio-saved-topics-v1", []);
   const [savedOnly, setSavedOnly] = useState(false);
   const topics = ["gta v wala franklin","gta v spiderman","gta 6 trailer"].filter(item => (!savedOnly || saved.includes(item)) && item.includes(query.toLowerCase()));
   return <section className="trends">
     <div className="s-heading"><h2>Explore topics</h2><CircleHelp/><button onClick={() => setSavedOnly(!savedOnly)} aria-label="Saved topics"><Heart fill={savedOnly ? "currentColor" : "none"}/>{saved.length}</button></div>
     <label><Search/><input placeholder="Search" value={query} onChange={e => setQuery(e.target.value)}/></label>
     <div className="s-heading"><h2>Top searches</h2><ChevronRight/></div>
-    <div className="rail">{topics.map(topic => <article key={topic} className="panel"><h2>{topic}</h2><div><button aria-label={"Save " + topic} onClick={() => setSaved(saved.includes(topic) ? saved.filter(s => s !== topic) : [...saved,topic])}><Heart fill={saved.includes(topic) ? "currentColor" : "none"}/></button><EllipsisVertical/></div></article>)}
-      {!topics.length && <p>No matching topics</p>}
+    <div className="rail">{topics.map(topic => <article key={topic} className="panel" data-text-group={"topic-" + topic}><h2>{topic}</h2><div><button aria-label={"Save " + topic} onClick={() => setSaved(saved.includes(topic) ? saved.filter(s => s !== topic) : [...saved,topic])}><Heart fill={saved.includes(topic) ? "currentColor" : "none"}/></button><EllipsisVertical/></div></article>)}
+      {!topics.length && <p data-text-group="empty">No matching topics</p>}
     </div>
     <div className="s-heading"><h2>Recent videos</h2><ChevronRight/></div>
-    <div className="rail">{["GTA V React to Grand Theft Auto VI | GTA 6 | Jason and Lucia | Gacha ...","Cal Ke Saath Jason Aur Lucia"].map((title,i) => <article key={title}><ImageUpload src={catalog.customImages["trend-" + i]} label={title + " thumbnail"} onChange={src => catalog.onImageChange("trend-" + i, src)} className="trend-image"/><h3>{title}</h3><small>{i ? "The Prolific Gamer" : "God of Reaction Videos · 40.6K views · 2 weeks ago"}</small></article>)}</div>
+    <div className="rail">{["GTA V React to Grand Theft Auto VI | GTA 6 | Jason and Lucia | Gacha ...","Cal Ke Saath Jason Aur Lucia"].map((title,i) => <article key={title}><ImageUpload src={catalog.customImages["trend-" + i]} label={title + " thumbnail"} onChange={file => catalog.onImageChange("trend-" + i, file)} className="trend-image"/><h3>{title}</h3><small>{i ? "The Prolific Gamer" : "God of Reaction Videos · 40.6K views · 2 weeks ago"}</small></article>)}</div>
   </section>;
 }
 
@@ -240,7 +241,7 @@ export function ChannelAnalytics(props: ReportProps) {
       <nav aria-label="Channel analytics sections">{tabs.map(name => <button aria-current={tab === name ? "page" : undefined} key={name} onClick={() => change(name)}>{name}</button>)}</nav>
       {tab === "Content" && <div className="chip-row rail">{["All","Videos","Shorts","Posts","Playlists"].map(name => <button className={name === format ? "chosen" : ""} key={name} onClick={() => change("Content/" + name)}>{name}</button>)}</div>}
     </div>
-    <div key={props.section} className="reports">
+    <div key={tab + "/" + format} className="reports">
       {tab === "Overview" ? <Overview catalog={props}/> : tab === "Content" ? <ByFormat catalog={props} format={format}/> : tab === "Trends" ? <Trends catalog={props}/> :
       <Audience catalog={props} onGeo={() => {previousScroll.current = document.querySelector(".screen-scroll")?.scrollTop || 0; change("Geography");}}/>}
     </div>

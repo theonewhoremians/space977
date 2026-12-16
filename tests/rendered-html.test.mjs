@@ -60,12 +60,15 @@ test("server-renders the protected license admin route", async () => {
 });
 
 test("keeps privileged Supabase credentials out of browser code", async () => {
-  const [supabaseClient, licenseClient, page, styles, youtubeRoute] = await Promise.all([
+  const [supabaseClient, licenseClient, page, styles, youtubeRoute, images, textEdits, lineChart] = await Promise.all([
     readFile(new URL("../lib/supabase.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/license.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
     readFile(new URL("../app/api/youtube-import/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/studio-images.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/text-edits.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/editable-line-chart.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(supabaseClient, /VITE_SUPABASE_PUBLISHABLE_KEY/);
@@ -88,12 +91,12 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
   assert.match(page, /const LICENSE_RECHECK_MS = 30_000/);
   assert.match(page, /const PHONE_TOP_GAP_PX = 32/);
   assert.match(page, /creator-studio-phone-top-gap-v1/);
-  assert.match(page, /creator-studio-card-images-v1/);
+  assert.match(images, /creator-studio-card-images-v1/);
   assert.match(page, /aria-pressed=\{topGapEnabled\}/);
   assert.match(page, /phone-top-gap/);
   assert.match(page, /viewsShadow/);
   assert.match(page, /onShadowChange/);
-  assert.match(page, /gray points for the shadow/);
+  assert.match(lineChart, /gray points for the shadow/);
   assert.doesNotMatch(page, /stroke="rgba\(180,180,180,\.7\)"/);
   assert.match(page, /className="engagement-stats" role="button"/);
   assert.match(page, /<Heart size=\{20\}/);
@@ -108,16 +111,16 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
   assert.match(page, /aria-label="Open video performance analytics"/);
   assert.match(page, /tabIndex=\{editMode \? -1 : 0\}/);
   assert.match(page, /onOpenAnalytics=\{openVideoAnalytics\}/);
-  assert.match(page, /const selector = "h1,h2,h3,p,span,strong,b,small"/);
-  assert.match(page, /values\?\.length === elements\.length/);
-  assert.match(page, /newly added sections cannot inherit labels/);
+  assert.match(textEdits, /const selector = "h1,h2,h3,p,span,strong,b,small"/);
+  assert.match(textEdits, /legacy\?\.length === elements\.length/);
+  assert.match(textEdits, /dataset\.textGroup/);
   assert.match(page, /checkInFlight = true;\s+try \{\s+const session = loadLicenseSession\(\)/);
   assert.match(page, /document\.visibilityState === "visible"/);
   assert.match(page, /canRefreshLicense\(error\)/);
   assert.match(page, /isDefinitiveLicenseFailure\(error\)/);
   assert.match(page, /Keep a locally valid activation during temporary network or relay failures/);
   assert.match(page, /clearInterval\(intervalId\)/);
-  assert.match(page, /<TopHeader avatarSrc=\{avatar\.src\}/);
+  assert.match(page, /<TopHeader avatarSrc=\{avatar\}/);
   assert.match(page, /data-no-edit="true"/);
   assert.match(page, /contentEditable=\{false\}/);
   assert.match(page, /aria-label=\{importing \? "Importing YouTube channel" : "Import YouTube channel"\}/);
