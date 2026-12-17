@@ -651,6 +651,13 @@ button { font:inherit; color:inherit; }
 .bottom-nav-item img { width:24px; height:24px; display:block; object-fit:contain; flex-shrink:0; }
 .bottom-nav-item span { color:#f1f1f1; font-size:11px; line-height:14px; font-weight:400; }
 .bottom-nav-item { opacity:.78; cursor:pointer; }
+.bottom-nav-item.has-hold {
+  touch-action:manipulation;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+.bottom-nav-item.has-hold > * { pointer-events:none; }
 .bottom-nav-item.active { opacity:1; }
 .bottom-nav-item.active span { font-weight:500; }
 

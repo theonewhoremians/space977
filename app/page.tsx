@@ -22,6 +22,7 @@ const percentageStorageKey = "creator-studio-percentages-v1";
 const topGapStorageKey = "creator-studio-phone-top-gap-v1";
 const youtubeImportStorageKey = "creator-studio-youtube-import-v1";
 const PHONE_TOP_GAP_PX = 32;
+const EARN_HOLD_MS = 1_000;
 
 function SvgIcon({ name, size, className = "" }: { name: string; size: number; className?: string }) {
   return <img className={`svg-icon ${className}`} src={iconPath(name)} width={size} height={size} alt="" aria-hidden="true" contentEditable={false} draggable={false} data-no-edit="true" />;
@@ -186,23 +187,78 @@ const navItems = [
 
 type PageName = (typeof navItems)[number][1];
 
-function BottomNavItem({ icon, label, active, onSelect }: { icon: string; label: PageName; active: boolean; onSelect: () => void }) {
+function BottomNavItem({ icon, label, active, onSelect, onHold }: { icon: string; label: PageName; active: boolean; onSelect: () => void; onHold?: () => void }) {
+  const press = useRef<{ pointerId: number; timer: number } | null>(null);
+  const suppressClick = useRef(false);
+  const canHold = Boolean(onHold);
   const iconSrc = active
     ? `/nav-icons/${icon}-active.svg`
     : icon === "analytics"
       ? "/nav-icons/analytics-inactive.svg"
       : `/nav-icons/${icon}.svg`;
 
+  function endPress(cancelled = false) {
+    if (!press.current) return;
+    if (cancelled) suppressClick.current = true;
+    window.clearTimeout(press.current.timer);
+    press.current = null;
+  }
+
+  useEffect(() => {
+    if (!canHold) return;
+    const cancelPress = () => endPress(true);
+    window.addEventListener("blur", cancelPress);
+    document.addEventListener("visibilitychange", cancelPress);
+    return () => {
+      window.removeEventListener("blur", cancelPress);
+      document.removeEventListener("visibilitychange", cancelPress);
+      endPress();
+    };
+  }, [canHold]);
+
   return (
-    <button className={`bottom-nav-item${active ? " active" : ""}`} aria-label={label} aria-current={active ? "page" : undefined} onClick={onSelect}>
+    <button
+      className={`bottom-nav-item${active ? " active" : ""}${canHold ? " has-hold" : ""}`}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      aria-describedby={canHold ? "earn-hold-description" : undefined}
+      onContextMenu={canHold ? event => event.preventDefault() : undefined}
+      onPointerDown={event => {
+        if (!onHold || !event.isPrimary || event.button !== 0 || press.current) return;
+        suppressClick.current = false;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const timer = window.setTimeout(() => {
+          press.current = null;
+          suppressClick.current = true;
+          onHold();
+        }, EARN_HOLD_MS);
+        press.current = { pointerId: event.pointerId, timer };
+      }}
+      onPointerMove={event => {
+        if (press.current?.pointerId !== event.pointerId) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) endPress(true);
+      }}
+      onPointerUp={event => { if (press.current?.pointerId === event.pointerId) endPress(); }}
+      onPointerCancel={event => { if (press.current?.pointerId === event.pointerId) endPress(true); }}
+      onLostPointerCapture={event => { if (press.current?.pointerId === event.pointerId) endPress(true); }}
+      onClick={event => {
+        // A held pointer can still produce a click on release. Keyboard clicks have detail 0.
+        if (suppressClick.current && event.detail !== 0) return;
+        onSelect();
+      }}
+    >
       <img src={iconSrc} alt="" aria-hidden="true" contentEditable={false} draggable={false} data-no-edit="true" />
       <span>{label}</span>
+      {canHold && <span id="earn-hold-description" hidden>Hold for one second to toggle the top gap</span>}
     </button>
   );
 }
 
-function BottomNavigation({ active, onSelect }: { active: PageName; onSelect: (page: PageName) => void }) {
-  return <nav className="bottom-navigation" aria-label="Studio navigation">{navItems.map(([icon, label]) => <BottomNavItem key={label} icon={icon} label={label} active={active === label} onSelect={() => onSelect(label)} />)}</nav>;
+function BottomNavigation({ active, onSelect, onToggleTopGap }: { active: PageName; onSelect: (page: PageName) => void; onToggleTopGap: () => void }) {
+  return <nav className="bottom-navigation" aria-label="Studio navigation">
+    {navItems.map(([icon, label]) => <BottomNavItem key={label} icon={icon} label={label} active={active === label} onSelect={() => onSelect(label)} onHold={label === "Earn" ? onToggleTopGap : undefined} />)}
+  </nav>;
 }
 
 function DashboardPage({ avatarSrc, channelName, subscriberCount, videos, onAvatarChange, cardImages, onCardImageChange, onOpenVideo }: { avatarSrc: string; channelName: string; subscriberCount: string; videos: PublishedVideo[]; onAvatarChange: (file: File) => void; cardImages: string[]; onCardImageChange: (index: number, file: File) => void; onOpenVideo: (index: number) => void }) {
@@ -654,7 +710,7 @@ function Studio() {
   }, [topGapEnabled]);
 
   function toggleTopGap() {
-    setTopGapEnabled(!topGapEnabled);
+    setTopGapEnabled(current => !current);
   }
 
   function toggleTextEditing() {
@@ -783,7 +839,7 @@ function Studio() {
         </div>
         </PercentageProvider>
       </div>
-      <BottomNavigation active={activePage} onSelect={selectPage} />
+      <BottomNavigation active={activePage} onSelect={selectPage} onToggleTopGap={toggleTopGap} />
     </main>
   );
 }
