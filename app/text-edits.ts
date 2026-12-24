@@ -1,9 +1,16 @@
 import { useLayoutEffect, type RefObject } from "react";
-import { readSetting, removeSetting, saveSetting } from "./studio-storage";
+import { onPageHide } from "./studio-controls";
+import { readSetting, readStudioValue, removeSetting, saveSetting, saveStudioValue, watchStudioValue } from "./studio-storage";
 
 const selector = "h1,h2,h3,p,span,strong,b,small";
 const legacyKey = "creator-studio-saved-text-v3";
 type Fields = Record<string, string>;
+
+function fieldText(el: HTMLElement) {
+  // Keep digits, whitespace and empty values exactly as entered. Only use
+  // rendered text when the editor has inserted line breaks or rich text.
+  return el.childElementCount && el.textContent ? el.innerText : el.textContent ?? "";
+}
 
 function textFromLegacy(html: string) {
   const template = document.createElement("template");
@@ -25,25 +32,29 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     const root = canvas.current?.querySelector<HTMLElement>(".page-content");
     if (!root) return;
     const key = "creator-studio-fields-v1/" + page;
-    const fields = readSetting<Fields>(key, {});
+    const sharedKey = page.startsWith("Content-") ? "creator-studio-fields-v1/Content"
+      : page.startsWith("Community-") ? "creator-studio-fields-v1/Community" : key;
     // Older saves could include the entire profile image button in a text slot.
     const pages = readSetting<Record<string, string[]>>(legacyKey, {});
     const old = pages[page] ?? (page === "Analytics-Content" ? pages["Analytics-Content/Shorts"] : undefined);
     let legacy = Array.isArray(old) ? old.filter(value => typeof value === "string" && !value.includes("creator-heart-avatar")) : null;
-    const ids = new WeakMap<HTMLElement, { id: string; value: string }>();
+    const ids = new WeakMap<HTMLElement, { key: string; id: string; value: string }>();
 
-    function persist() {
-      if (!saveSetting(key, fields)) return false;
+    function persist(fields: Fields) {
+      if (!saveStudioValue(key, fields)) return;
       if (legacy) {
         retireLegacyPage(page);
         legacy = null;
       }
-      return true;
     }
 
     function bind(container: HTMLElement) {
+      const fields = { ...readStudioValue<Fields>(key, {}) };
+      const shared = sharedKey === key ? fields : readStudioValue<Fields>(sharedKey, {});
       const elements = Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(el =>
-        !el.querySelector(selector + ",button,input") && !el.matches(".image-upload-placeholder") && !el.closest("[data-no-edit='true']"),
+        !el.closest("[data-no-edit='true']") && !el.matches(".image-upload-placeholder") &&
+        !el.parentElement?.closest("[data-studio-field]") &&
+        (el.hasAttribute("data-studio-field") || !el.querySelector(selector + ",button,input")),
       );
       const counts = new Map<string, number>();
       // Only positional saves require a matching layout. New fields use stable groups.
@@ -57,47 +68,78 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
           const value = textFromLegacy(migrate[index]);
           if (value !== el.textContent) fields[id] = value;
         }
-        if (typeof fields[id] === "string" && el.textContent !== fields[id]) el.innerText = fields[id];
-        ids.set(el, { id, value: el.textContent ?? "" });
+        // View all and search mount the same items in different orders.
+        const sharedItem = /^(media-|shelf-|comment-|reply-)/.test(group);
+        const value = sharedItem ? shared[id] ?? fields[id] : fields[id];
+        if (typeof value === "string" && (fieldText(el) !== value || (!editing && el.querySelector(":not(br)")))) el.innerText = value;
+        ids.set(el, { key: sharedItem ? sharedKey : key, id, value: fieldText(el) });
+        el.dataset.studioField = id;
         el.contentEditable = editing ? "true" : "false";
         el.spellcheck = editing;
       });
-      if (migrate) persist();
+      if (migrate) persist(fields);
     }
 
     bind(root);
-    // Filtered content and replies can mount without changing the page.
+    const refresh = () => bind(root);
+    const unsubscribe = watchStudioValue(key, refresh);
+    const unsubscribeShared = sharedKey !== key ? watchStudioValue(sharedKey, refresh) : undefined;
+    // Search results and report sections can be replaced without a page change.
+    // Don't treat a render of default text as a new edit.
     const observer = new MutationObserver(records => {
-      if (records.some(record => Array.from(record.addedNodes).some(node =>
-        node instanceof HTMLElement && (node.matches("[data-text-group]") || node.querySelector("[data-text-group]")),
-      ))) bind(root);
+      for (const record of records) {
+        const target = record.target instanceof HTMLElement ? record.target : record.target.parentElement;
+        if (!target || target.closest("[data-no-edit='true']")) continue;
+        const field = target.closest<HTMLElement>("[data-studio-field]");
+        if (field) {
+          const stored = ids.get(field);
+          if (!stored || stored.value === fieldText(field)) continue;
+          if (field === document.activeElement && editing) {
+            save(field);
+            continue;
+          }
+          const value = readStudioValue<Fields>(stored.key, {})[stored.id];
+          if (typeof value === "string" && fieldText(field) !== value) field.innerText = value;
+          stored.value = fieldText(field);
+          continue;
+        }
+        if (Array.from(record.addedNodes).some(node => node instanceof HTMLElement &&
+          (node.matches(selector) || node.querySelector(selector)))) {
+          bind(root);
+          break;
+        }
+      }
     });
-    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(root, { childList: true, characterData: true, subtree: true });
 
     function save(target: EventTarget | null) {
       if (!editing || !(target instanceof HTMLElement)) return;
-      const el = target.closest<HTMLElement>('[contenteditable="true"]');
+      const el = target.closest<HTMLElement>("[data-studio-field]");
       if (!el) return;
       const field = ids.get(el);
       if (!field) return;
-      const value = el.textContent ? el.innerText : "";
+      const value = fieldText(el);
       if (field.value === value) return;
-      fields[field.id] = value;
-      if (persist()) field.value = value;
+      // Merge only the modified field into the newest saved copy, even when
+      // the user left this tab open while editing another one.
+      const fields = { ...readStudioValue<Fields>(field.key, {}), [field.id]: value };
+      if (field.key === key) persist(fields);
+      else saveStudioValue(field.key, fields);
+      field.value = value;
     }
     const onInput = (event: Event) => save(event.target);
-    const flush = () => save(document.activeElement);
-    const onVisibility = () => { if (document.hidden) flush(); };
+    const stopFlush = editing ? onPageHide(() => save(document.activeElement)) : undefined;
     root.addEventListener("input", onInput);
+    root.addEventListener("compositionend", onInput);
     root.addEventListener("focusout", onInput);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", flush);
     return () => {
       observer.disconnect();
+      unsubscribe();
+      unsubscribeShared?.();
+      stopFlush?.();
       root.removeEventListener("input", onInput);
+      root.removeEventListener("compositionend", onInput);
       root.removeEventListener("focusout", onInput);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", flush);
     };
   }, [canvas, page, editing]);
 }

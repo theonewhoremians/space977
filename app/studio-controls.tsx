@@ -1,4 +1,25 @@
-import { Children, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+
+export function onPageHide(save: () => void) {
+  const flush = () => save();
+  const onVisibility = () => { if (document.hidden) flush(); };
+  window.addEventListener("blur", flush);
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    window.removeEventListener("blur", flush);
+    window.removeEventListener("pagehide", flush);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
+// A suspended page may never receive the pointer-up that normally ends a drag.
+export function useSaveOnHide(editing: boolean, save: () => void) {
+  const flush = useEffectEvent(save);
+  useEffect(() => {
+    if (editing) return onPageHide(() => flush());
+  }, [editing]);
+}
 
 export function Sparkle() {
   return <svg className="sparkle" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11.3 2Q10 10.1 1.8 11.3Q.5 12 1.8 12.7Q10 14 11.3 22Q12 23.5 12.7 22Q14 14 22.2 12.7Q23.5 12 22.2 11.3Q14 10 12.7 2Q12 .5 11.3 2"/></svg>;

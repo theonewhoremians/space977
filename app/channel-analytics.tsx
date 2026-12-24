@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { ArrowLeft, ChevronDown, ChevronRight, CircleHelp, EllipsisVertical, Heart, Info, Search } from "lucide-react";
 import type { CatalogProps } from "./catalog";
 import { EditableLineChart } from "./editable-line-chart";
@@ -196,23 +196,23 @@ function Audience({catalog, onGeo}: {catalog:CatalogProps; onGeo:()=>void}) {
 }
 
 function Geography({back, editMode, onToggleEdit}: {back:()=>void; editMode:boolean; onToggleEdit:()=>void}) {
-  const [type,setType] = useState("All");
-  const [period,setPeriod] = useState("28D");
+  const [type,setType] = useStudioValue("creator-studio-geography-format", "All");
+  const [period,setPeriod] = useStudioValue("creator-studio-geography-period", "28D");
   return <div className="geography">
     <div className="inner-toolbar"><button data-edit-control="true" onClick={() => {if (editMode) onToggleEdit(); back();}} aria-label="Back to audience"><ArrowLeft size={28}/></button>Geography<button data-edit-control="true" className="geography-edit" onClick={onToggleEdit}>{editMode ? "Save" : "Edit"}</button><Sparkle/></div>
     <div className="chip-row rail">
       <label>{period}<ChevronDown size={18}/><select aria-label="Date range" value={period} onChange={e => setPeriod(e.target.value)}>{["7D","28D","90D"].map(p => <option key={p}>{p}</option>)}</select></label>
       {["All","Videos","Shorts"].map(item => <button className={type === item ? "chosen" : ""} key={item} onClick={() => setType(item)}>{item}</button>)}
     </div>
-    <footer><small>{period === "28D" ? "Nov 15 – Dec 12, 2026" : "Last " + parseInt(period) + " days"}</small><small>Views</small></footer>
+    <footer key={period} data-text-group={period === "28D" ? "page" : "period-" + period}><small>{period === "28D" ? "Nov 15 – Dec 12, 2026" : "Last " + parseInt(period) + " days"}</small><small>Views</small></footer>
     {period === "28D" && type === "All" ? <Breakdown id="geography" geography rows={countries}/> : <EmptyReport/>}
   </div>;
 }
 
 function Trends({catalog}: {catalog: CatalogProps}) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useStudioValue("creator-studio-trends-search", "");
   const [saved, setSaved] = useStudioValue<string[]>("creator-studio-saved-topics-v1", []);
-  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useStudioValue("creator-studio-trends-saved-only", false);
   const topics = ["gta v wala franklin","gta v spiderman","gta 6 trailer"].filter(item => (!savedOnly || saved.includes(item)) && item.includes(query.toLowerCase()));
   return <section className="trends">
     <div className="s-heading"><h2>Explore topics</h2><CircleHelp/><button onClick={() => setSavedOnly(!savedOnly)} aria-label="Saved topics"><Heart fill={savedOnly ? "currentColor" : "none"}/>{saved.length}</button></div>

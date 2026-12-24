@@ -26,8 +26,8 @@ const filters: Record<string, string[]> = {
 };
 function Content({videos, images, openVideo, section, onSection, customImages, onImageChange}: SectionProps) {
   const [filter, setFilter] = useState("");
-  const [limits, setLimits] = useState<Record<string,string>>({});
-  const [query, setQuery] = useState("");
+  const [limits, setLimits] = useStudioValue<Record<string,string>>("creator-studio-content-filters", {});
+  const [query, setQuery] = useStudioValue("creator-studio-content-search", "");
   const [menu, setMenu] = useState<number>();
   const groups = ["Videos","Shorts","Playlists"];
   const playlists = ["GTA 6 shorts","GTA 6"];

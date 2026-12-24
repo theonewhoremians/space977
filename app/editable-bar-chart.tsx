@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useSaveOnHide } from "./studio-controls";
 
 export function EditableBarChart({ data, editMode, onChange, className = "" }: {
   data: number[];
@@ -24,14 +25,16 @@ export function EditableBarChart({ data, editMode, onChange, className = "" }: {
     setDraft(next);
   }
 
-  function finish(event: React.PointerEvent<HTMLDivElement>) {
-    if (activePointer.current !== event.pointerId) return;
+  function finish(event?: React.PointerEvent<HTMLDivElement>) {
+    if (activePointer.current === null || (event && activePointer.current !== event.pointerId)) return;
     activePointer.current = null;
     const next = draftValues.current;
     draftValues.current = null;
     setDraft(null);
     if (next) onChange(next);
   }
+
+  useSaveOnHide(editMode, finish);
 
   return <div
     className={`bars${editMode ? " bars-editing" : ""}${className ? ` ${className}` : ""}`}

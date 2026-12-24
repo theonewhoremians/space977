@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useSaveOnHide } from "./studio-controls";
 
 export function EditableLineChart({ data, shadowData, max, color, editMode, fill = false, onChange, onShadowChange }: { data: number[]; shadowData?: number[]; max: number; color: string; editMode: boolean; fill?: boolean; onChange: (next: number[]) => void; onShadowChange?: (next: number[]) => void }) {
   // A drag only redraws this SVG. Commit the final series to the page once.
@@ -43,15 +44,17 @@ export function EditableLineChart({ data, shadowData, max, color, editMode, fill
     reshapeChart(event);
   }
 
-  function stopReshaping(event: React.PointerEvent<SVGSVGElement>) {
+  function stopReshaping(event?: React.PointerEvent<SVGSVGElement>) {
     const active = drag.current;
-    if (!active || active.pointer !== event.pointerId) return;
+    if (!active || (event && active.pointer !== event.pointerId)) return;
     drag.current = null;
     setDraft(null);
     if (active.shadow && onShadowChange) {
       if (active.values !== shadowData) onShadowChange(active.values);
     } else if (active.values !== data) onChange(active.values);
   }
+
+  useSaveOnHide(editMode, stopReshaping);
 
   return (
     <svg className={`editable-line-chart${editMode ? " chart-editing" : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" onPointerDown={startReshaping} onPointerMove={reshapeChart} onLostPointerCapture={stopReshaping} onPointerUp={stopReshaping} onPointerCancel={stopReshaping} aria-label={editMode ? "Editable graph. Drag colored points for the line and gray points for the shadow." : "Analytics graph"}>

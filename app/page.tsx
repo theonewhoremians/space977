@@ -7,7 +7,7 @@ import { EditableBarChart } from "./editable-bar-chart";
 import { EditableLineChart } from "./editable-line-chart";
 import { ImageUpload } from "./image-upload";
 import { useStudioImages } from "./studio-images";
-import { useStudioValue } from "./studio-storage";
+import { useStudioStorage, useStudioValue } from "./studio-storage";
 import { useTextEdits } from "./text-edits";
 import { PercentageProvider, PercentageText, percentageWidth, usePercentage } from "./percentage";
 import { Sparkle, useCarousel, useSwipeTabs } from "./studio-controls";
@@ -155,7 +155,7 @@ const defaultVideoGraphs: VideoGraphData = {
 };
 
 function PublishedContentCard({ video, initiallyExpanded = false, imageSrc, onImageChange, onOpen }: { video: PublishedVideo; initiallyExpanded?: boolean; imageSrc?: string; onImageChange: (file: File) => void; onOpen: () => void }) {
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [expanded, setExpanded] = useStudioValue("creator-studio-expanded-video/" + video.thumb, initiallyExpanded);
 
   return (
     <article className={`latest-card-accurate ${expanded ? "expanded" : "collapsed"}`} data-text-group={"video-" + video.thumb}>
@@ -665,6 +665,7 @@ export default function Home() {
 }
 
 function Studio() {
+  useStudioStorage();
   const [activePage, setActivePage] = useState<PageName>("Dashboard");
   const [section, setSection] = useState("");
   const [selectedVideoIndex, setSelectedVideoIndex] = useState<number | null>(null);
@@ -676,7 +677,7 @@ function Studio() {
   });
   const { channelName, subscriberCount, videos: publishedVideos } = channel;
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importQuery, setImportQuery] = useState("");
+  const [importQuery, setImportQuery] = useStudioValue("creator-studio-import-query", "");
   const [importingChannel, setImportingChannel] = useState(false);
   const [importError, setImportError] = useState("");
   const [editMode, setEditMode] = useState(false);

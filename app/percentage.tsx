@@ -34,6 +34,7 @@ export function usePercentage() {
 export function PercentageText({ id, initial, label }: { id: string; initial: string; label: string }) {
   const percentages = usePercentage();
   const value = percentages.get(id, initial);
+  const display = value.trim();
   return <strong data-no-edit="true" className="percentage-text">{percentages.editMode ? <input
     aria-label={`${label} percentage`}
     inputMode="decimal"
@@ -43,9 +44,8 @@ export function PercentageText({ id, initial, label }: { id: string; initial: st
       const next = event.target.value;
       if (/^\s*\d{0,3}(?:\.\d*)?\s*%?\s*$/.test(next)) percentages.update(id, next);
     }}
-    onBlur={() => percentages.update(id, `${percentageWidth(value)}%`)}
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-  /> : value.endsWith("%") ? value : `${percentageWidth(value)}%`}</strong>;
+  /> : !display || display.endsWith("%") ? display : display + "%"}</strong>;
 }
 
 export function SharedLabel({ id, initial }: { id: string; initial: string }) {
