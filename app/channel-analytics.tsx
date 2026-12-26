@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { ArrowLeft, ChevronDown, ChevronRight, CircleHelp, EllipsisVertical, Heart, Info, Search } from "lucide-react";
-import type { CatalogProps } from "./catalog";
+import { videoId, type CatalogProps } from "./catalog";
+import { useVideoGraphs } from "./video-graphs";
 import { EditableLineChart } from "./editable-line-chart";
 import { EditableBarChart } from "./editable-bar-chart";
 import { ImageUpload } from "./image-upload";
@@ -48,10 +49,6 @@ function Charts({data, id, catalog}: {data:Chart[]; id: string; catalog: Catalog
 
 const defaultBars = [15,14,14,18,11,18,17,17,30,39,27,19,16,14,13,11,12,14,13,12,12,11,17,11,14,13,10,9,20,55,45,38,9,8,10,11,10,10,10,10,10,12,9,6,12,8,4,6];
 
-function barsFor(variant=0) {
-  return variant ? defaultBars.map((value,index) => Math.min(100, Math.round(value * Math.exp(-Math.abs(index-variant*7)*.25) * 2.6))) : defaultBars;
-}
-
 function Panel({title, subtitle="Last 28 days", children, className=""}: {title:string; subtitle?:string; children?:ReactNode; className?:string}) {
   return <article className={"panel " + className}><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}{children}</article>;
 }
@@ -60,14 +57,28 @@ type Ranked = [number,string,string?][];
 const top: Ranked = [[4,"31.9K"],[9,"24.3K"],[10,"22.6K"],[11,"17.7K"],[7,"15.3K"]];
 const popular: Ranked = [[9,"7"],[2,"4","Unreal Realism 💀💀 | #gta6"],[3,"4","Karm Karne jata hu Kand Hojata..."],[10,"4"],[0,"3","Rotating Bridge in GTA 6 😭😭"]];
 const videos: Ranked = [[19,"141","I Stole The Fast And Furious Supercar"],[16,"91","IGNORING LUCIA while she is..."],[13,"57"],[15,"53"],[20,"46","Deep Sea Fishing In GTA 6 | #gta6"]];
-const realtime: Ranked = [[7,"16.6K"],[1,"11.4K"],[4,"10.9K"],[6,"1.4K"],[8,"1.2K"]];
+const realtime: Ranked = [7,1,4,6,8].map(index => [index, "13"]);
+
+function RealtimeBars({ id, editMode }: { id: string; editMode: boolean }) {
+  const graphs = useVideoGraphs(id);
+  return <EditableBarChart data={graphs.get("realtime")!} editMode={editMode} onChange={points => graphs.set("realtime", points)}/>;
+}
 
 function Ranking({catalog, rows, live=false, wide=false}: {catalog:CatalogProps;rows:Ranked; live?:boolean;wide?:boolean}) {
-  return <div className={"rankings" + (wide ? " wide" : "")}>{rows.map(([index,metric,label],i) =>
-    <div className="ranking-row" key={i}>
-      <ImageUpload src={catalog.images[index]} label={catalog.videos[index].title + " thumbnail"} onChange={file => catalog.onImageChange("video-" + index, file)} className="ranking-image" />
-      <button className="ranking-data" onClick={() => catalog.openVideo(index)}><span>{label || catalog.videos[index].title}</span><strong>{metric}</strong>{live && <EditableBarChart data={catalog.channelGraphs["realtime-ranking-" + i] || barsFor(i+1)} editMode={catalog.editMode} onChange={points => catalog.onChannelGraphChange("realtime-ranking-" + i,points)}/>}</button>
-    </div>)}</div>;
+  return <div className={"rankings" + (wide ? " wide" : "")}>{rows.map(([index,metric,label]) => {
+    const video = catalog.videos[index];
+    const id = videoId(video);
+    // Custom titles in the casual-viewer list describe different videos.
+    const linked = !label || rows !== popular;
+    return <div className="ranking-row" key={id} data-video-id={linked ? id : undefined}>
+      <ImageUpload src={linked ? catalog.images[index] : catalog.customImages["popular-" + index]} label={(linked ? video.title : label) + " thumbnail"} onChange={file => catalog.onImageChange(linked ? "video-" + id : "popular-" + index, file)} className="ranking-image" />
+      <button className="ranking-data" onClick={() => catalog.openVideo(index)}>
+        <span data-video-field={linked ? "title" : undefined}>{linked ? video.title : label}</span>
+        <strong data-video-field={live ? "realtime" : undefined}>{live ? video.realtime ?? metric : metric}</strong>
+        {live && <RealtimeBars id={id} editMode={catalog.editMode}/>}
+      </button>
+    </div>;
+  })}</div>;
 }
 function Overview({catalog}: {catalog:CatalogProps}) {
   return <>

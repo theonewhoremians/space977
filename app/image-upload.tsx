@@ -21,6 +21,7 @@ export function ImageUpload({ src, label, onChange, className = "", imageClassNa
   return <>
     <button className={`image-upload ${className}`} type="button" aria-label={`${src ? "Change" : "Upload"} ${label}`} onClick={(event) => {
       event.stopPropagation();
+      if ((event.target as Element).closest("[contenteditable=true]")) return;
       inputRef.current?.click();
     }}>
       {src ? <img className={`image-upload-image ${imageClassName}`} src={src} alt={label} draggable={false} /> : <span className="image-upload-placeholder">Upload Image</span>}

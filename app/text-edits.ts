@@ -1,5 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { onPageHide } from "./studio-controls";
+import { videoFieldsKey } from "./video-fields";
 import { readSetting, readStudioValue, removeSetting, saveSetting, saveStudioValue, watchStudioValue } from "./studio-storage";
 
 const selector = "h1,h2,h3,p,span,strong,b,small";
@@ -32,7 +33,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     const root = canvas.current?.querySelector<HTMLElement>(".page-content");
     if (!root) return;
     const key = "creator-studio-fields-v1/" + page;
-    const video = page.match(/^VideoAnalytics-\d+(?=-)/)?.[0];
+    const video = page.match(/^VideoAnalytics-.+(?=-(?:Overview|Reach|Engagement|Audience|Geography)$)/)?.[0];
     const sharedKey = video ? "creator-studio-fields-v1/" + video
       : page.startsWith("Content-") ? "creator-studio-fields-v1/Content"
       : page.startsWith("Community-") ? "creator-studio-fields-v1/Community" : key;
@@ -41,6 +42,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     const old = pages[page] ?? (page === "Analytics-Content" ? pages["Analytics-Content/Shorts"] : undefined);
     let legacy = Array.isArray(old) ? old.filter(value => typeof value === "string" && !value.includes("creator-heart-avatar")) : null;
     const ids = new WeakMap<HTMLElement, { key: string; id: string; value: string }>();
+    const copies = new Map<string, HTMLElement[]>();
 
     // Browsers may leave a <br> or a nested empty line after the last deletion.
     // Keep the field tappable without inserting placeholder text into the save.
@@ -61,6 +63,8 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     }
 
     function bind(container: HTMLElement) {
+      copies.clear();
+      const videoFields = readStudioValue<Fields>(videoFieldsKey, {});
       const fields = { ...readStudioValue<Fields>(key, {}) };
       const shared = sharedKey === key ? fields : readStudioValue<Fields>(sharedKey, {});
       const elements = Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(el =>
@@ -76,10 +80,19 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
         const group = section?.dataset.textGroup || "page";
         const count = counts.get(group) || 0;
         counts.set(group, count + 1);
-        const id = group + "/" + count;
+        const owner = el.closest<HTMLElement>("[data-video-id]")?.dataset.videoId;
+        const property = el.dataset.videoField;
+        const linked = owner !== undefined && !!property;
+        const localId = group + "/" + count;
+        const id = linked ? owner + "/" + property : localId;
+        if (linked) {
+          const peers = copies.get(id) ?? [];
+          peers.push(el);
+          copies.set(id, peers);
+        }
         if (migrate) {
           const value = textFromLegacy(migrate[index]);
-          if (value !== el.textContent) fields[id] = value;
+          if (value !== el.textContent) fields[localId] = value;
         }
         // Reports repeated in two tabs share a group within this video. Old
         // per-tab saves used positional fields before the reports had names.
@@ -87,10 +100,13 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
         const start = section?.dataset.legacyStart;
         const position = el.dataset.legacyIndex ?? (start ? Number(start) + count : undefined);
         const previous = video && position !== undefined ? fields["page/" + position] : undefined;
-        const value = sharedItem ? shared[id] ?? fields[id] ?? previous : fields[id];
+        const oldReach = video && group === "views" ? shared["reachViews/" + count] : undefined;
+        const local = sharedItem ? shared[localId] ?? oldReach ?? fields[localId] ?? previous : fields[localId];
+        const oldLabel = property?.endsWith("Label") || property === "commentStatus";
+        const value = linked ? videoFields[id] ?? (oldLabel || migrate ? local : undefined) : local;
         if (typeof value === "string" && (fieldText(el) !== value || (!editing && el.querySelector(":not(br)")))) el.innerText = value;
         const current = fieldText(el);
-        ids.set(el, { key: sharedItem ? sharedKey : key, id, value: current });
+        ids.set(el, { key: linked ? videoFieldsKey : sharedItem ? sharedKey : key, id, value: current });
         el.dataset.studioField = id;
         el.contentEditable = editing ? "true" : "false";
         el.spellcheck = editing;
@@ -102,6 +118,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     bind(root);
     const refresh = () => bind(root);
     const unsubscribe = watchStudioValue(key, refresh);
+    const unsubscribeVideos = watchStudioValue(videoFieldsKey, refresh);
     const unsubscribeShared = sharedKey !== key ? watchStudioValue(sharedKey, refresh) : undefined;
     // Search results and report sections can be replaced without a page change.
     // Don't treat a render of default text as a new edit.
@@ -147,6 +164,18 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
       if (field.key === key) persist(fields);
       else saveStudioValue(field.key, fields);
       field.value = value;
+      if (field.key === videoFieldsKey) {
+        // Reflect duplicates on screen without replacing the active text node
+        // or disturbing its caret, including when the new value is empty.
+        for (const peer of copies.get(field.id) ?? []) {
+          if (peer === el || !peer.isConnected) continue;
+          const other = ids.get(peer);
+          if (!other || other.value === value) continue;
+          other.value = value;
+          peer.innerText = value;
+          sizeEmptyField(peer, value);
+        }
+      }
     }
     const onInput = (event: Event) => save(event.target);
     const stopFlush = editing ? onPageHide(() => save(document.activeElement)) : undefined;
@@ -156,6 +185,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     return () => {
       observer.disconnect();
       unsubscribe();
+      unsubscribeVideos();
       unsubscribeShared?.();
       stopFlush?.();
       root.removeEventListener("input", onInput);

@@ -1,4 +1,6 @@
 export type PublishedVideo = {
+  // Persist imported identities even when a later import changes the order.
+  id?: string;
   title: string;
   metadata: string;
   views: string;
@@ -8,9 +10,17 @@ export type PublishedVideo = {
   average: string;
   thumb: number;
   duration?: string;
+  averageDuration?: string;
+  realtime?: string;
   isSample?: boolean;
   featured?: boolean;
 };
+
+export function videoId(video: PublishedVideo) {
+  // Existing local saves use zero-based catalog slots. The artwork number
+  // is one-based and stays fixed when a list is filtered or reordered.
+  return video.id ?? String(video.thumb - 1);
+}
 
 export const defaultPublishedVideos: PublishedVideo[] = [
   { title: "I will Never leave Chapter 1 😭😭 | #gta6 #gtavi #shorts #shortsfeed", metadata: "First 52 minutes", views: "398", likes: "3", comments: "1", ranking: "7 of 10", average: "—", thumb: 1, duration: "0:32", isSample: true, featured: true },

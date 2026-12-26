@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { defaultPublishedVideos, otherVideos, type PublishedVideo } from "./catalog";
+import { defaultPublishedVideos, otherVideos, videoId, type PublishedVideo } from "./catalog";
+import { useVideoCatalog } from "./video-fields";
 import { VideoAnalyticsPage, type VideoAnalyticsTab } from "./video-analytics";
 import { ImageUpload } from "./image-upload";
 import { useStudioImages } from "./studio-images";
@@ -21,6 +22,7 @@ const topGapStorageKey = "creator-studio-phone-top-gap-v1";
 const youtubeImportStorageKey = "creator-studio-youtube-import-v1";
 const PHONE_TOP_GAP_PX = 32;
 const EARN_HOLD_MS = 1_000;
+const sampleCatalog = [...defaultPublishedVideos, ...otherVideos];
 
 function SvgIcon({ name, size, className = "" }: { name: string; size: number; className?: string }) {
   return <img className={`svg-icon ${className}`} src={iconPath(name)} width={size} height={size} alt="" aria-hidden="true" contentEditable={false} draggable={false} data-no-edit="true" />;
@@ -84,10 +86,10 @@ function MetricCard({ label, value }: { label: string; value: string }) {
 
 function EngagementStats({ views, likes, comments, expanded, onToggle }: { views: string; likes: string; comments: string; expanded: boolean; onToggle: () => void }) {
   return (
-    <div className="engagement-stats" role="button" tabIndex={0} aria-label={expanded ? "Collapse content details" : "Expand content details"} aria-expanded={expanded} onClick={onToggle} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); } }}>
-      <span><SvgIcon name="views-studio" size={22} /><span>{views}</span></span>
-      <span><Heart size={20}/><span>{likes}</span></span>
-      <span><SvgIcon name="comments-studio" size={22} /><span>{comments}</span></span>
+    <div className="engagement-stats" role="button" tabIndex={0} aria-label={expanded ? "Collapse content details" : "Expand content details"} aria-expanded={expanded} onClick={onToggle} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onToggle(); } }}>
+      <span><SvgIcon name="views-studio" size={22} /><span data-video-field="views">{views}</span></span>
+      <span><Heart size={20}/><span data-video-field="likes">{likes}</span></span>
+      <span><SvgIcon name="comments-studio" size={22} /><span data-video-field="comments">{comments}</span></span>
       <button className="content-toggle" type="button" aria-label={expanded ? "Collapse content details" : "Expand content details"} aria-expanded={expanded} onClick={(event) => { event.stopPropagation(); onToggle(); }}>
         <ChevronUp className={expanded ? "" : "collapsed-chevron"} size={22} strokeWidth={2.2} />
       </button>
@@ -103,34 +105,38 @@ function StatusIcon({ type }: { type: StatusIcon }) {
   return <SvgIcon name={type === "down" ? "down-circle" : "check-circle-green"} size={20} />;
 }
 
-function PerformanceRow({ label, value, status }: { label: string; value: string; status: StatusIcon }) {
-  return <div className="performance-row"><span>{label}</span><div><b>{value}</b><StatusIcon type={status} /></div></div>;
+const performanceFields = {
+  "Ranking by views": "ranking", "Views": "views", "Average percentage viewed": "average", "Likes": "likes",
+} as const;
+
+function PerformanceRow({ label, value, status }: { label: keyof typeof performanceFields; value: string; status: StatusIcon }) {
+  return <div className="performance-row"><span data-video-field={performanceFields[label] + "Label"}>{label}</span><div><b data-video-field={performanceFields[label]}>{value}</b><StatusIcon type={status} /></div></div>;
 }
 
 type YouTubeImportPayload = {
   channel: { title: string; avatarUrl: string; subscriberCount: string };
-  videos: Array<{ title: string; publishedAt: string; thumbnailUrl: string; views: string; likes: string; comments: string }>;
+  videos: Array<{ videoId?: string; title: string; publishedAt: string; thumbnailUrl: string; views: string; likes: string; comments: string }>;
 };
 
 function PublishedContentCard({ video, initiallyExpanded = false, imageSrc, onImageChange, onOpen }: { video: PublishedVideo; initiallyExpanded?: boolean; imageSrc?: string; onImageChange: (file: File) => void; onOpen: () => void }) {
-  const [expanded, setExpanded] = useStudioValue("creator-studio-expanded-video/" + video.thumb, initiallyExpanded);
+  const [expanded, setExpanded] = useStudioValue("creator-studio-expanded-video/" + (video.id ?? video.thumb), initiallyExpanded);
 
   return (
-    <article className={`latest-card-accurate ${expanded ? "expanded" : "collapsed"}`} data-text-group={"video-" + video.thumb}>
+    <article className={`latest-card-accurate ${expanded ? "expanded" : "collapsed"}`} data-video-id={videoId(video)} data-text-group={"video-" + (video.id ?? video.thumb)}>
       <div className="latest-video-row" role="button" tabIndex={0} aria-label={`Open details for ${video.title}`} onClick={onOpen} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onOpen(); }}>
         <div className="thumbnail-uploader">
           <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className={`video-thumbnail thumb-${video.thumb}`} imageClassName="uploaded-thumbnail" />
         </div>
-        <div><h3>{video.title}</h3><p>{video.metadata}</p></div>
+        <div><h3 data-video-field="title">{video.title}</h3><p data-video-field="metadata">{video.metadata}</p></div>
       </div>
       <EngagementStats views={video.views} likes={video.likes} comments={video.comments} expanded={expanded} onToggle={() => setExpanded((value) => !value)} />
       <div className="performance-list">
         <PerformanceRow label="Ranking by views" value={video.ranking} status="right" />
         <PerformanceRow label="Views" value={video.views} status={video.isSample ? "success" : "down"} />
         <PerformanceRow label="Average percentage viewed" value={video.average} status={video.average === "—" ? "none" : "down"} />
-        <PerformanceRow label="Likes" value={video.average === "—" ? "—" : video.likes} status={video.average === "—" ? "none" : "success"} />
+        <PerformanceRow label="Likes" value={video.likes} status={video.average === "—" ? "none" : "success"} />
       </div>
-      <section className="comments-section"><div><span>Comments</span><b>{video.comments}</b></div><p>No unresponded comments</p></section>
+      <section className="comments-section"><div><span data-video-field="commentsLabel">Comments</span><b data-video-field="comments">{video.comments}</b></div><p data-video-field="commentStatus">No unresponded comments</p></section>
     </article>
   );
 }
@@ -226,14 +232,14 @@ function DashboardPage({ avatarSrc, channelName, subscriberCount, videos, onAvat
       <AnalyticsHeader />
       <section className="metrics-grid"><MetricCard label="Views" value="240.8K" /><MetricCard label="Watch time (hours)" value="671" /></section>
       <h2 className="latest-title">Latest published content</h2>
-      <section className="published-content-list">{videos.map((video, index) => <PublishedContentCard initiallyExpanded={index === 0} key={`${video.title}-${index}`} video={video} imageSrc={cardImages[index]} onImageChange={file => onCardImageChange(index, file)} onOpen={() => onOpenVideo(index)} />)}</section>
+      <section className="published-content-list">{videos.map((video, index) => <PublishedContentCard initiallyExpanded={index === 0} key={videoId(video)} video={video} imageSrc={cardImages[index]} onImageChange={file => onCardImageChange(index, file)} onOpen={() => onOpenVideo(index)} />)}</section>
     </>
   );
 }
 
 function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOpenAnalytics, onComments, onImageChange }: { onComments: () => void; video: PublishedVideo; imageSrc?: string; editMode: boolean; onBack: () => void; onToggleEdit: () => void; onOpenAnalytics: () => void; onImageChange: (file: File) => void }) {
   return (
-    <section className={`video-detail-page${editMode ? " page-editing" : ""}`}>
+    <section className={`video-detail-page${editMode ? " page-editing" : ""}`} data-video-id={videoId(video)}>
       <header className="detail-toolbar">
         <button type="button" aria-label="Back to dashboard" onClick={onBack}><SvgIcon name="detail-back" size={30} /></button>
         <div>
@@ -245,11 +251,11 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
       </header>
 
       <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className="detail-preview" imageClassName="detail-uploaded-image">
-        <span className="detail-duration">{video.duration || "0:30"}</span>
+        <span className="detail-duration" data-video-field="duration">{video.duration ?? "0:30"}</span>
       </ImageUpload>
 
       <div className="detail-copy">
-        <h1>{video.featured ? video.title.replace("1 😭", "1\n😭") : video.title}</h1>
+        <h1 data-video-field="title">{video.title}</h1>
         <p>December 14, 2026 · Published</p>
       </div>
 
@@ -260,13 +266,13 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
 
       <div className="detail-card detail-performance-card" role="button" tabIndex={editMode ? -1 : 0} aria-label="Open video performance analytics" onClick={() => { if (!editMode) onOpenAnalytics(); }} onKeyDown={(event) => { if (!editMode && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onOpenAnalytics(); } }}>
         <h2>Video performance</h2>
-        <p>{video.metadata}</p>
+        <p data-video-field="metadata">{video.metadata}</p>
         <div className="detail-performance-rows">
           <PerformanceRow label="Ranking by views" value={video.ranking} status="right" />
-              <PerformanceRow label="Views" value={video.featured ? "399" : video.views} status={video.isSample ? "success" : "down"} />
+          <PerformanceRow label="Views" value={video.views} status={video.isSample ? "success" : "down"} />
           {video.average === "—" ? <>
-            <PerformanceRow label="Average percentage viewed" value="—" status="none"/>
-            <PerformanceRow label="Likes" value="—" status="none"/>
+            <PerformanceRow label="Average percentage viewed" value={video.average} status="none"/>
+            <PerformanceRow label="Likes" value={video.likes} status="none"/>
           </> : <>
             <PerformanceRow label="Average percentage viewed" value={video.average} status="down" />
             <PerformanceRow label="Likes" value={video.likes} status="success" />
@@ -275,8 +281,8 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
       </div>
 
       <section className="detail-card detail-comments-card">
-        <div className="detail-comments-heading"><h2>Comments</h2><button type="button" onClick={onComments}><span>View all</span></button></div>
-        <div className="detail-empty-comments"><span>No unresponded comments</span></div>
+        <div className="detail-comments-heading"><h2 data-video-field="commentsLabel">Comments</h2><button type="button" onClick={onComments}><span>View all</span></button></div>
+        <div className="detail-empty-comments"><span data-video-field="commentStatus">No unresponded comments</span></div>
       </section>
     </section>
   );
@@ -414,7 +420,7 @@ function Studio() {
   const [selectedVideoIndex, setSelectedVideoIndex] = useState<number | null>(null);
   const [videoAnalyticsOpen, setVideoAnalyticsOpen] = useState(false);
   const [videoAnalyticsTab, setVideoAnalyticsTab] = useState<VideoAnalyticsTab>("Overview");
-  const { images: imageUploads, updateImage, clearVideoImages } = useStudioImages();
+  const { images: imageUploads, updateImage } = useStudioImages();
   const [channel, setChannel] = useStudioValue(youtubeImportStorageKey, {
     channelName: "Decoy Playz", subscriberCount: "69", videos: defaultPublishedVideos,
   });
@@ -429,13 +435,14 @@ function Studio() {
   const [percentages, setPercentages] = useStudioValue<Record<string, string>>(percentageStorageKey, {});
   const canvasRef = useRef<HTMLElement>(null);
   const parentScroll = useRef(0);
-  const videos = useMemo(() => [...publishedVideos, ...defaultPublishedVideos.slice(publishedVideos.length), ...otherVideos], [publishedVideos]);
-  const images = useMemo(() => videos.map((_, i) => imageUploads[`video-${i}`] || ""), [imageUploads, videos]);
+  const { videos, refresh: refreshVideos } = useVideoCatalog(publishedVideos, sampleCatalog);
+  const images = useMemo(() => videos.map(video => imageUploads["video-" + videoId(video)] || ""), [imageUploads, videos]);
+  const selectedId = selectedVideoIndex === null ? null : videoId(videos[selectedVideoIndex]);
   const avatar = imageUploads.avatar || "";
   const report = section === "Content/Shorts" ? "Content" : section || "Overview";
   const editContextKey = selectedVideoIndex === null
     ? [activePage, activePage === "Analytics" ? report : section].filter(Boolean).join("-")
-    : videoAnalyticsOpen ? `VideoAnalytics-${selectedVideoIndex}-${videoAnalyticsTab}` : `VideoDetail-${selectedVideoIndex}`;
+    : videoAnalyticsOpen ? `VideoAnalytics-${selectedId}-${videoAnalyticsTab}` : `VideoDetail-${selectedId}`;
 
   useTextEdits(canvasRef, editContextKey, editMode);
 
@@ -457,6 +464,7 @@ function Studio() {
   }
 
   function toggleTextEditing() {
+    if (editMode) refreshVideos();
     setEditMode(current => !current);
   }
 
@@ -523,6 +531,7 @@ function Studio() {
 
       const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
       const videos = payload.videos.slice(0, 3).map((video, index): PublishedVideo => ({
+        id: "yt-" + (video.videoId || encodeURIComponent(payload.channel.title + "/" + video.publishedAt + "/" + index)),
         title: video.title,
         metadata: `Published ${relativeTime.format(-Math.max(0, Math.floor((Date.now() - new Date(video.publishedAt).getTime()) / 86_400_000)), "day")}`,
         views: video.views,
@@ -533,7 +542,6 @@ function Studio() {
         thumb: index + 1,
       }));
       setChannel({ channelName: payload.channel.title, subscriberCount: payload.channel.subscriberCount, videos });
-      clearVideoImages();
       setImportDialogOpen(false);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Could not import this YouTube channel.");
@@ -558,20 +566,20 @@ function Studio() {
       )}
       <div className="screen-scroll">
         {selectedVideoIndex === null && !section.startsWith("Geography") && <TopHeader avatarSrc={avatar} onAvatarChange={file => updateImage("avatar", file)} onSearch={activePage === "Content" ? () => {if (!editMode) setSection("Search");} : undefined} editMode={editMode} topGapEnabled={topGapEnabled} importing={importingChannel} onToggleEdit={toggleTextEditing} onToggleTopGap={toggleTopGap} onImportChannel={() => { setImportError(""); setImportDialogOpen(true); }} />}
-        <PercentageProvider scope={selectedVideoIndex === null ? "channel" : `video-${selectedVideoIndex}`} editMode={editMode} values={percentages} update={updatePercentage}>
+        <PercentageProvider scope={selectedId === null ? "channel" : `video-${selectedId}`} editMode={editMode} values={percentages} update={updatePercentage}>
         <div className="page-content" onClickCapture={event => {
           if (editMode && selectedVideoIndex === null && !(event.target as Element).closest(".image-upload,input,[data-edit-control]")) event.stopPropagation();
         }}>
           {selectedVideoIndex !== null ? (
             videoAnalyticsOpen ? (
-              <VideoAnalyticsPage key={selectedVideoIndex} video={videos[selectedVideoIndex]} videoIndex={selectedVideoIndex}
+              <VideoAnalyticsPage key={selectedId} video={videos[selectedVideoIndex]}
                 images={imageUploads} onImageChange={updateImage} analyticsTab={videoAnalyticsTab}
                 onAnalyticsTabChange={setVideoAnalyticsTab} onBack={closeVideoAnalytics} onToggleEdit={toggleTextEditing} />
             ) : (
-              <VideoDetailPage video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} editMode={editMode} onBack={closeVideo} onToggleEdit={toggleTextEditing} onOpenAnalytics={openVideoAnalytics} onComments={() => {if (!editMode) {selectPage("Community");setSection("Comments");}}} onImageChange={file => updateImage(`video-${selectedVideoIndex}`, file)} />
+              <VideoDetailPage key={selectedId} video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} editMode={editMode} onBack={closeVideo} onToggleEdit={toggleTextEditing} onOpenAnalytics={openVideoAnalytics} onComments={() => {if (!editMode) {selectPage("Community");setSection("Comments");}}} onImageChange={file => updateImage(`video-${selectedId}`, file)} />
             )
           ) : activePage === "Dashboard" ? (
-            <DashboardPage avatarSrc={avatar} channelName={channelName} subscriberCount={subscriberCount} videos={publishedVideos} onAvatarChange={file => updateImage("avatar", file)} cardImages={images} onCardImageChange={(index, file) => updateImage(`video-${index}`, file)} onOpenVideo={openVideo} />
+            <DashboardPage avatarSrc={avatar} channelName={channelName} subscriberCount={subscriberCount} videos={videos.slice(0, publishedVideos.length)} onAvatarChange={file => updateImage("avatar", file)} cardImages={images} onCardImageChange={(index, file) => updateImage("video-" + videoId(videos[index]), file)} onOpenVideo={openVideo} />
           ) : <StudioSectionPage key={activePage} page={activePage} section={section} onSection={value => {if (!editMode || section === "Geography") setSection(value);}} videos={videos} images={images} openVideo={openVideo} avatar={avatar} subscribers={subscriberCount} editMode={editMode} onToggleEdit={toggleTextEditing} customImages={imageUploads} onImageChange={updateImage} channelGraphs={channelGraphs} onChannelGraphChange={updateChannelGraph} />}
         </div>
         </PercentageProvider>

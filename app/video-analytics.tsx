@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUp, Clock, Info } from "lucide-react";
-import type { PublishedVideo } from "./catalog";
+import { videoId, type PublishedVideo } from "./catalog";
 import { EditableBarChart } from "./editable-bar-chart";
 import { EditableLineChart } from "./editable-line-chart";
 import { ImageUpload } from "./image-upload";
@@ -12,7 +12,6 @@ const tabs = ["Overview", "Reach", "Engagement", "Audience"] as const;
 export type VideoAnalyticsTab = typeof tabs[number] | "Geography";
 type Props = {
   video: PublishedVideo;
-  videoIndex: number;
   images: Record<string, string>;
   onImageChange: (key: string, file: File) => void;
   analyticsTab: VideoAnalyticsTab;
@@ -30,16 +29,15 @@ type Metric = {
   dates?: string[];
 };
 
-const views = { name: "Views", value: "33.5K", note: "29.5K more than usual", ticks: ["36.0K","24.0K","12.0K","0"], left: 59 };
+const views = { name: "Views", value: "", note: "29.5K more than usual", ticks: ["36.0K","24.0K","12.0K","0"], left: 59 };
 const metrics: Record<string, Metric> = {
   views,
-  reachViews: views,
   subscribers: { name: "Subscribers", value: "+10", ticks: ["12","8","4","0"], left: 43 },
   engagedViews: { name: "Engaged views", value: "17.9K", ticks: ["18.0K","12.0K","6.0K","0"], left: 59 },
   uniqueViewers: { name: "Unique viewers", value: "17.3K", ticks: ["9.3K","6.2K","3.1K","0"], dates: ["Dec 13","Dec 24"], left: 53 },
   watchTime: { name: "Watch time (hours)", value: "218", note: "208 more than usual", ticks: ["225","150","75.0","0.0"], left: 52 },
   averageDuration: { name: "Average view duration", value: "0:42", note: "0:16 more than usual", ticks: ["0:45","0:30","0:15","0:00"], left: 52 },
-  retention: { name: "Audience Retention", value: "0:42 (78.4%)", ticks: ["100%","66%","33%","0%"], dates: ["0:00","0:54"], left: 64 },
+  retention: { name: "Audience Retention", value: "", ticks: ["100%","66%","33%","0%"], dates: ["0:00","0:54"], left: 64 },
 };
 const published = "Views · Since published";
 const watchTime = "Watch time (hours) · Since published";
@@ -47,10 +45,12 @@ const grid = [0, 1/3, 2/3, 1];
 // 100% sits partway down the chart because repeat views can exceed 100%.
 const retentionGrid = [100, 66, 33, 0].map(tick => 1 - tick / 160.5);
 
-function MetricCard({ id, graphs, legacy, featured }: { id: string; graphs: Graphs; legacy?: number; featured?: boolean }) {
+function MetricCard({ id, graphs, legacy, video }: { id: string; graphs: Graphs; legacy?: number; video?: PublishedVideo }) {
   const { editMode } = usePercentage();
   const { name, value, note, ticks, dates, left } = metrics[id];
   const retention = id === "retention";
+  const featured = retention && video?.featured;
+  const property = id === "views" || id === "averageDuration" ? id : undefined;
   const unique = id === "uniqueViewers";
   const positions = retention ? retentionGrid : grid;
   const data = graphs.get(id)!;
@@ -59,11 +59,13 @@ function MetricCard({ id, graphs, legacy, featured }: { id: string; graphs: Grap
 
   return <article className={"va-card " + (retention ? "va-retention" : "va-metric")} data-text-group={id} data-legacy-start={featured ? undefined : legacy}>
     {retention ? <>
-      <div className="va-pair"><h2 data-legacy-index={featured ? legacy : undefined}>{name}</h2><strong>{value}</strong></div>
+      <div className="va-pair"><h2 data-legacy-index={featured ? legacy : undefined}>{name}</h2>
+        <strong><span data-video-field="averageDuration">{video?.averageDuration ?? metrics.averageDuration.value}</span>{" ("}<span data-text-group="retention-average" data-video-field="average">{video?.average}</span>)</strong>
+      </div>
       <p data-legacy-index={featured && legacy ? legacy + 1 : undefined}>Average view duration · Lifetime</p>
     </> : <>
-      <h3>{name}</h3>
-      <strong className="va-number"><span>{value}</span>
+      <h3 data-video-field={id === "views" ? "viewsLabel" : undefined}>{name}</h3>
+      <strong className="va-number"><span data-video-field={property}>{property ? video?.[property] ?? value : value}</span>
         {note && <ArrowUp className="va-up" size={19} strokeWidth={2.6}/>}
         {unique && <Clock size={18} color="#aaa"/>}
       </strong>
@@ -75,7 +77,7 @@ function MetricCard({ id, graphs, legacy, featured }: { id: string; graphs: Grap
         strokeWidth={1.85} pending={unique ? 1/11 : 0} editMode={editMode} onChange={next => graphs.set(id, next)}
         shadowData={upper} onShadowChange={next => graphs.set(id + "Shadow", next)}
         lowerData={lower} onLowerChange={next => graphs.set(id + "Lower", next)}/>
-      <footer className={dates ? "" : "va-days"}><span>{dates?.[0] ?? "0"}</span><span>{dates?.[1] ?? "10 days"}</span></footer>
+      <footer className={dates ? "" : "va-days"}><span>{dates?.[0] ?? "0"}</span><span data-video-field={retention ? "duration" : undefined}>{retention ? video?.duration ?? "0:30" : dates?.[1] ?? "10 days"}</span></footer>
     </div>
   </article>;
 }
@@ -85,12 +87,12 @@ const sources = [
   ["otherFeatures", "Other YouTube features", "0"], ["playlists", "Playlists", "0"],
 ];
 
-function Realtime({ graphs, featured }: { graphs: Graphs; featured?: boolean }) {
+function Realtime({ graphs, video }: { graphs: Graphs; video: PublishedVideo }) {
   const { editMode } = usePercentage();
   const bars = (id: string) => <EditableBarChart data={graphs.get(id)!} editMode={editMode} onChange={next => graphs.set(id, next)}/>;
-  return <article className="va-card va-live" data-text-group="live" data-legacy-start={featured ? 26 : 32}>
+  return <article className="va-card va-live" data-text-group="live" data-legacy-start={video.featured ? 26 : 32}>
     <h2>Realtime</h2>
-    <strong className="va-number">13</strong><p>Views · 48 hours</p>{bars("realtime")}
+    <strong className="va-number" data-video-field="realtime">{video.realtime ?? "13"}</strong><p>Views · 48 hours</p>{bars("realtime")}
     <h3>Top traffic sources</h3>
     {sources.map(([id, name, value]) => <div className="va-source" key={id} data-text-group={id}>
       <span>{name}</span><strong>{value}</strong>{bars(id)}
@@ -189,7 +191,7 @@ const watched = [
   ["Lucia or Mandy?? pt 2 😁😁 | #gta6 #gtavi", "Decoy Playz · 7.1K views · 6 days ago"],
 ];
 
-function VideoList({ videoIndex, images, onImageChange, related = false }: Pick<Props, "videoIndex" | "images" | "onImageChange"> & { related?: boolean }) {
+function VideoList({ video, images, onImageChange, related = false }: Pick<Props, "video" | "images" | "onImageChange"> & { related?: boolean }) {
   const id = related ? "watched" : "suggestions";
   return <article className={"va-card va-" + id} data-text-group={id} data-legacy-start={related ? 24 : 28}>
     <h2>{related ? "Viewers also watch" : "Content suggesting this Short"}</h2>
@@ -197,7 +199,7 @@ function VideoList({ videoIndex, images, onImageChange, related = false }: Pick<
     <div className="va-videos">
       {(related ? watched : suggestions).map(([title, info], index) => {
         const key = id + "-" + index;
-        const imageKey = "video-" + videoIndex + "-" + key;
+        const imageKey = "video-" + videoId(video) + "-" + key;
         return <div key={key} data-text-group={key}>
           <ImageUpload label={title + " thumbnail"} src={images[imageKey]} onChange={file => onImageChange(imageKey, file)}/>
           <div><span>{title}</span>{related && <small>{info}</small>}</div>
@@ -229,13 +231,14 @@ function Geography() {
 }
 
 export function VideoAnalyticsPage(props: Props) {
-  const { video, videoIndex, images, onImageChange, analyticsTab: tab, onAnalyticsTabChange, onBack, onToggleEdit } = props;
+  const { video, images, onImageChange, analyticsTab: tab, onAnalyticsTabChange, onBack, onToggleEdit } = props;
   const { editMode } = usePercentage();
-  const graphs = useVideoGraphs(videoIndex);
+  const id = videoId(video);
+  const graphs = useVideoGraphs(id);
   const titleTap = useRef(0);
   const audienceScroll = useRef(0);
   const geography = tab === "Geography";
-  const imageKey = "video-" + videoIndex;
+  const imageKey = "video-" + id;
 
   function toggleEditing() {
     const now = Date.now();
@@ -265,13 +268,13 @@ export function VideoAnalyticsPage(props: Props) {
   }
 
   const swipe = useSwipeTabs(tabs, tab, select);
-  return <section {...swipe} className={"va va-" + tab.toLowerCase()}>
+  return <section {...swipe} className={"va va-" + tab.toLowerCase()} data-video-id={id}>
     <header className="va-header">
       <button type="button" aria-label="Back" onClick={back}><ArrowLeft size={30} strokeWidth={1.7}/></button>
       {!geography && <ImageUpload src={images[imageKey]} label={video.title + " thumbnail"} onChange={file => onImageChange(imageKey, file)}/>}
       <button type="button" className="va-title" onClick={toggleEditing} aria-pressed={editMode}
         aria-label={editMode ? "Double tap to finish editing analytics" : "Double tap to edit analytics"}>
-        <span key={geography ? "geo" : "title"} data-text-group={geography ? "geography" : "title"} data-legacy-index={geography ? undefined : 0}>
+        <span key={geography ? "geo" : "title"} data-video-field={geography ? undefined : "title"} data-text-group={geography ? "geography" : "title"} data-legacy-index={geography ? undefined : 0}>
           {geography ? "Top geographies" : video.title}
         </span>
       </button>
@@ -284,14 +287,14 @@ export function VideoAnalyticsPage(props: Props) {
       {tab === "Overview" && <>
         <h1 data-text-group="summary" data-legacy-index="5">{"Great job! Views are 8.4 times higher\nthan your other Shorts and your Short\ngot shared more."}</h1>
         <Carousel label="Overview graph">
-          <MetricCard graphs={graphs} id="views" legacy={6}/>
+          <MetricCard graphs={graphs} id="views" legacy={6} video={video}/>
           <MetricCard graphs={graphs} id="subscribers" legacy={15}/>
         </Carousel>
-        <MetricCard graphs={graphs} id="retention" legacy={23} featured={video.featured}/>
-        <Realtime graphs={graphs} featured={video.featured}/>
+        <MetricCard graphs={graphs} id="retention" legacy={23} video={video}/>
+        <Realtime graphs={graphs} video={video}/>
       </>}
       {tab === "Reach" && <>
-        <MetricCard graphs={graphs} id="reachViews" legacy={5}/>
+        <MetricCard graphs={graphs} id="views" legacy={5} video={video}/>
         <Breakdown id="reach/traffic"/>
         <ProgressCard id="reach/external" title="External sites or apps" legacy={21} rows={[["com.whatsapp","100.0%"]]}/>
         <ProgressCard id="reach/search-terms" title="YouTube search terms" legacy={24}
@@ -307,7 +310,7 @@ export function VideoAnalyticsPage(props: Props) {
           <MetricCard graphs={graphs} id="engagedViews" legacy={5}/>
           <MetricCard graphs={graphs} id="uniqueViewers" legacy={13}/>
           <MetricCard graphs={graphs} id="watchTime" legacy={21}/>
-          <MetricCard graphs={graphs} id="averageDuration" legacy={30}/>
+          <MetricCard graphs={graphs} id="averageDuration" legacy={30} video={video}/>
         </Carousel>
         <article className="va-card" data-text-group="hype" data-legacy-start="39">
           <h2>Hype</h2><p>First 7 days</p>
@@ -317,7 +320,7 @@ export function VideoAnalyticsPage(props: Props) {
           </div>
         </article>
         <Breakdown id="engagement/viewers"/>
-        <MetricCard graphs={graphs} id="retention" legacy={49} featured={video.featured}/>
+        <MetricCard graphs={graphs} id="retention" legacy={49} video={video}/>
       </>}
       {tab === "Audience" && <>
         <Carousel label="Audience graph">

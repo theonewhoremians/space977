@@ -72,6 +72,10 @@ export function readStudioValue<T>(key: string, fallback: T): T {
   return (latest(key).value as T | null) ?? fallback;
 }
 
+export function readStudioEntry(key: string) {
+  return latest(key);
+}
+
 function backUp(db: IDBDatabase, entry: Entry) {
   if (entries.get(entry.key) !== entry) return;
   try {

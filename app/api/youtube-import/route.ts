@@ -136,6 +136,7 @@ function parseVideos(feedXml: string) {
     const videoId = xmlTag(entry, "yt:videoId");
     const thumbnail = xmlAttribute(entry, "media:thumbnail", "url");
     return {
+      videoId,
       title: xmlTag(entry, "title") || "Untitled video",
       publishedAt: xmlTag(entry, "published") || new Date().toISOString(),
       thumbnailUrl: thumbnail || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : ""),

@@ -48,7 +48,6 @@ const realtime = Array.from({ length: 48 }, (_, i) =>
 
 const samples: Record<string, number[]> = {
   views, viewsShadow, viewsLower,
-  reachViews: views, reachViewsShadow: viewsShadow, reachViewsLower: viewsLower,
   subscribers: curve([[0,0],[1,17],[2,25],[4,25],[5,33.3],[6,33.3],[7,66.7],[12,66.7],[13,75],[20,75],[21,83.3],[100,83.3]]),
   retention: curve([[0,100],[1,94.3],[2,85.7],[3,79.7],[4,75.9],[6,72.5],[7,71.6],[13,61.6],[15,59.3],[19,56.3],[28,52.4],[35,49.1],[40,47.6],[50,45.3],[60,43.6],[70,43],[80,42.1],[90,40.9],[95,39.6],[100,39.2]]),
   engagedViews: curve([[0,0],[1,7.9],[3,19],[8,62.1],[9,67.8],[12,77.4],[16,78],[18,80.3],[20,86.6],[22,92],[24,94.8],[32,98.7],[40,99.4],[100,99.4]]),
@@ -68,8 +67,8 @@ const samples: Record<string, number[]> = {
 
 type Graphs = Record<string, number[]>;
 
-export function useVideoGraphs(video: number) {
-  const [sets, setGraphs] = useStudioValue<Record<number, Graphs>>("creator-studio-video-graphs-v1", {});
+export function useVideoGraphs(video: string) {
+  const [sets, setGraphs] = useStudioValue<Record<string, Graphs>>("creator-studio-video-graphs-v1", {});
   const saved = sets[video] ?? {};
 
   function changed(key: string) {
@@ -79,7 +78,9 @@ export function useVideoGraphs(video: number) {
 
   function get(id: string): number[] | undefined {
     if (saved["plot/" + id]) return saved["plot/" + id];
-    const old = id === "retention" && !changed(id) ? "engagementRetention" : id;
+    const reach = id.startsWith("views") ? id.replace("views", "reachViews") : undefined;
+    if (reach && saved["plot/" + reach]) return saved["plot/" + reach];
+    const old = changed(id) ? id : reach ?? (id === "retention" ? "engagementRetention" : id);
     if (!changed(old)) return samples[id];
     if (old === "realtime") return [...saved[old], ...Array(48).fill(0)].slice(0, 48);
     const max = legacyMaximum[old.replace(/Shadow$/, "")];
@@ -90,6 +91,11 @@ export function useVideoGraphs(video: number) {
     setGraphs(current => {
       const next = { ...current[video], ["plot/" + id]: values };
       delete next[id];
+      if (id.startsWith("views")) {
+        const reach = id.replace("views", "reachViews");
+        delete next[reach];
+        delete next["plot/" + reach];
+      }
       if (id === "retention") delete next.engagementRetention;
       return { ...current, [video]: next };
     });

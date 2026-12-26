@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ChartColumn, ChevronDown, ChevronRight, Copyright, EllipsisVertical, Heart, Info, LockKeyhole, Megaphone, MessageSquareText, MessagesSquare, PictureInPicture, ShoppingBag, SlidersHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import type { CatalogProps } from "./catalog";
+import { videoId, type CatalogProps } from "./catalog";
 import { ImageUpload } from "./image-upload";
 import { Carousel } from "./studio-controls";
 import { ChannelAnalytics } from "./channel-analytics";
@@ -39,17 +39,18 @@ function Content({videos, images, openVideo, section, onSection, customImages, o
     const items = indices.map(i => {
       const video = videos[i];
       const name = group === 2 ? playlists[i] : video.title;
-      const views = group === 2 ? "0" : video.isSample ? ["308","10K","174"][i] || video.views : video.views;
-      const large = /[KM]/i.test(views) || Number(views.replaceAll(",","")) >= 1000;
+      const views = group === 2 ? "0" : video.views;
+      const owner = group === 2 ? undefined : videoId(video);
+      const large = /[KMB]/i.test(views) || Number(views.replaceAll(",","")) >= 1000;
       if (limits.Views && (limits.Views === "Under 1K") === large) return null;
       if (limits.Visibility && limits.Visibility !== "Public" || limits.Restrictions && limits.Restrictions !== "None") return null;
       if (search && !name.toLowerCase().includes(query.toLowerCase())) return null;
       const open = () => onSection(groups[1-i]);
-      return <article className="media-item" key={i} data-text-group={`media-${group}-${i}`}>
-        <ImageUpload src={group === 2 ? customImages["playlist-" + i] : images[i]} label={name + (group === 2 ? " cover image" : " thumbnail")} onChange={file => onImageChange((group === 2 ? "playlist-" : "video-") + i, file)} className="media-art"/>
+      return <article className="media-item" key={owner ?? i} data-video-id={owner} data-text-group={`media-${group}-${owner ?? i}`}>
+        <ImageUpload src={group === 2 ? customImages["playlist-" + i] : images[i]} label={name + (group === 2 ? " cover image" : " thumbnail")} onChange={file => onImageChange(group === 2 ? "playlist-" + i : "video-" + owner, file)} className="media-art"/>
         <button className="media-item-open" onClick={() => group === 2 ? open() : openVideo(i)} aria-label={name}>
-          <h3>{name}</h3>
-          <div className="media-stats"><ChartColumn size={20}/><span>{views}</span>{group !== 2 && <>{group === 1 ? <Heart size={20}/> : <ThumbsUp size={18}/>}<span>{video.likes}</span></>}</div>
+          <h3 data-video-field={owner && "title"}>{name}</h3>
+          <div className="media-stats"><ChartColumn size={20}/><span data-video-field={owner && "views"}>{views}</span>{group !== 2 && <>{group === 1 ? <Heart size={20}/> : <ThumbsUp size={18}/>}<span data-video-field="likes">{video.likes}</span></>}</div>
         </button>
         <button className="more" aria-label={"Options for " + name} onClick={() => group === 2 ? open() : setMenu(i)}><EllipsisVertical size={18} strokeWidth={3}/></button>
       </article>;
@@ -105,7 +106,7 @@ function Community({videos, images, openVideo, avatar, section, onSection, custo
     {section !== "Viewer posts" && <><Heading title="Comments" onMore={section ? undefined : () => onSection("Comments")}/>
       <section className="panel comments-panel">
         <div className="empty">No unresponded comments</div>
-        <div className="comment-video"><button className="comment-video-title" onClick={() => openVideo(1)}><h3>{videos[1].title}</h3></button><ImageUpload src={images[1]} label={videos[1].title + " thumbnail"} onChange={file => onImageChange("video-1", file)} className="comment-video-image"/></div>
+        <div className="comment-video" data-video-id={videoId(videos[1])}><button className="comment-video-title" onClick={() => openVideo(1)}><h3 data-video-field="title">{videos[1].title}</h3></button><ImageUpload src={images[1]} label={videos[1].title + " thumbnail"} onChange={file => onImageChange("video-" + videoId(videos[1]), file)} className="comment-video-image"/></div>
         <Comment user="@ankurpatel7074" picture="comment-ankur" age={10} body="Still got killed 10 time" count={4} avatar={avatar} customImages={customImages} onImageChange={onImageChange} hints/>
         <Comment user="@Decoymyth" picture="avatar" age={17} body="Jason or Lucia ??" count={5} avatar={avatar} customImages={customImages} onImageChange={onImageChange} own replies={2}/>
         <div className="comment-video"><button className="comment-video-title" onClick={() => openVideo(8)}><h3>Why Google Maps 😭😭 | pt 2 | #gta6 #gtavi #shorts #shortsfeed #ytshorts</h3></button><ImageUpload src={images[8]} label="Why Google Maps thumbnail" onChange={file => onImageChange("video-8", file)} className="comment-video-image"/></div>
