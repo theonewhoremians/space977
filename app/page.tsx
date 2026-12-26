@@ -3,20 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { defaultPublishedVideos, otherVideos, type PublishedVideo } from "./catalog";
-import { EditableBarChart } from "./editable-bar-chart";
-import { EditableLineChart } from "./editable-line-chart";
+import { VideoAnalyticsPage, type VideoAnalyticsTab } from "./video-analytics";
 import { ImageUpload } from "./image-upload";
 import { useStudioImages } from "./studio-images";
 import { useStudioStorage, useStudioValue } from "./studio-storage";
 import { useTextEdits } from "./text-edits";
-import { PercentageProvider, PercentageText, percentageWidth, usePercentage } from "./percentage";
-import { Sparkle, useCarousel, useSwipeTabs } from "./studio-controls";
+import { PercentageProvider } from "./percentage";
+import { Sparkle } from "./studio-controls";
 import { StudioSectionPage } from "./studio";
-import { Bell, Clock, Heart, Search, ChevronRight, ChevronUp } from "lucide-react";
+import { Bell, Heart, Search, ChevronRight, ChevronUp } from "lucide-react";
 import { activateLicense, canRefreshLicense, clearLicenseSession, getLicenseStatus, isDefinitiveLicenseFailure, licenseHasExpired, loadLicenseSession, refreshLicense } from "../lib/license";
 
 const iconPath = (name: string) => `/ui-icons/${name}.svg`;
-const videoGraphStorageKey = "creator-studio-video-graphs-v1";
 const channelGraphStorageKey = "creator-studio-channel-graphs-v1";
 const percentageStorageKey = "creator-studio-percentages-v1";
 const topGapStorageKey = "creator-studio-phone-top-gap-v1";
@@ -112,46 +110,6 @@ function PerformanceRow({ label, value, status }: { label: string; value: string
 type YouTubeImportPayload = {
   channel: { title: string; avatarUrl: string; subscriberCount: string };
   videos: Array<{ title: string; publishedAt: string; thumbnailUrl: string; views: string; likes: string; comments: string }>;
-};
-
-type VideoGraphData = {
-  realtime: number[];
-  views: number[];
-  viewsShadow: number[];
-  subscribers: number[];
-  subscribersShadow: number[];
-  retention: number[];
-  reachViews: number[];
-  reachViewsShadow: number[];
-  engagedViews: number[];
-  engagedViewsShadow: number[];
-  uniqueViewers: number[];
-  uniqueViewersShadow: number[];
-  watchTime: number[];
-  watchTimeShadow: number[];
-  averageDuration: number[];
-  averageDurationShadow: number[];
-  engagementRetention: number[];
-};
-
-const defaultVideoGraphs: VideoGraphData = {
-  realtime: [26,44],
-  views: [0,0,9,21,49,72,86,111,129,139,149,166,189,204,223,245,265,273,287,310,319,337,347,363,381,396,400,402],
-  viewsShadow: [0,28,140,176,198,220,292,341,390,418,464,492,520,560],
-  subscribers: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  subscribersShadow: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-  retention: [138, 112, 106, 106, 106, 88, 81, 72, 72, 60, 53, 53, 44, 44, 44, 36, 36],
-  reachViews: [0,0,9,21,49,72,86,111,129,139,149,166,189,204,223,245,265,273,287,310,319,337,347,363,381,396,400,402],
-  reachViewsShadow: [0,28,140,176,198,220,292,341,390,418,464,492,520,560],
-  engagedViews: [0,0,5,10,21,27,31,41,45,49,53,59,67,83,89,100,103,112,122,129,136,140,146,154,165,169,171],
-  engagedViewsShadow: [0,0],
-  uniqueViewers: [0,0],
-  uniqueViewersShadow: [3,3],
-  watchTime: [0,0.01,0.03,0.15,0.29,0.34,0.45,0.51,0.6,0.73,0.87,0.95,1.03,1.15,1.3],
-  watchTimeShadow: [0,0.1,0.4,0.8,1.6],
-  averageDuration: [0,2,4,6,8,10,12,14,16,18,19],
-  averageDurationShadow: [0,1,3,6,12,17,21],
-  engagementRetention: [112, 108, 106, 104, 84, 74, 64, 57, 43, 32, 28, 26, 23, 21, 18, 16, 14, 13, 12, 10, 8, 8],
 };
 
 function PublishedContentCard({ video, initiallyExpanded = false, imageSrc, onImageChange, onOpen }: { video: PublishedVideo; initiallyExpanded?: boolean; imageSrc?: string; onImageChange: (file: File) => void; onOpen: () => void }) {
@@ -324,221 +282,6 @@ function VideoDetailPage({ video, imageSrc, editMode, onBack, onToggleEdit, onOp
   );
 }
 
-function EngagementMetricCard({ label, value, note, yLabels, xStart, xEnd, data, shadowData, max, color = "#eb3b98", editMode, onChange, onShadowChange }: { label: string; value: string; note?: string; yLabels: string[]; xStart: string; xEnd: string; data: number[]; shadowData: number[]; max: number; color?: string; editMode: boolean; onChange: (data: number[]) => void; onShadowChange: (data: number[]) => void }) {
-  return (
-    <article className="engagement-metric-card">
-      <span>{label}</span><strong><span>{value}</span>{note ? <SvgIcon name="check-circle-green" size={20}/> : label === "Unique viewers" && <Clock size={19} color="#aaa"/>}</strong>{note && <p>{note}</p>}
-      <div className="chart-shell engagement-chart-shell">
-        <div className="chart-y-labels">{yLabels.map((item) => <span key={item}>{item}</span>)}</div>
-        <EditableLineChart data={data} shadowData={shadowData} max={max} color={color} fill editMode={editMode} onChange={onChange} onShadowChange={onShadowChange} />
-        <div className="chart-x-labels"><span>{xStart}</span><span>{xEnd}</span></div>
-      </div>
-    </article>
-  );
-}
-
-function AudiencePercentageCard({ title, subtitle, rows }: { title: string; subtitle: string; rows: Array<[string, string]> }) {
-  return (
-    <article className="audience-card audience-percentage-card">
-      <h2>{title}</h2><p>{subtitle}</p>
-      <PercentageRows title={title} rows={rows}/>
-    </article>
-  );
-}
-
-function PercentageRows({title, rows}: {title: string; rows: Array<[string, string]>}) {
-  const percentages = usePercentage();
-  return <div className="audience-rows">{rows.map(([label, value], index) => {
-    const id = `${title}/${index}`;
-    return <div className="audience-row" key={label}><div><span>{label}</span><PercentageText id={id} initial={value} label={label}/></div><div className="audience-progress"><i style={{width: percentageWidth(percentages.get(id, value)) + "%"}}/></div></div>;
-  })}</div>;
-}
-
-function VideoDistribution({id, rows, className}: {id: string; rows: Array<[string,string]>; className: "traffic" | "device" | "engaged"}) {
-  const percentages = usePercentage();
-  const bar = <div className={`${className}-bar`}>{rows.map(([,value], index) => <i key={index} style={{width: percentageWidth(percentages.get(`${id}/${index}`, value)) + "%", flex: "0 0 auto"}}/>)}</div>;
-  if (className === "engaged") return <>{bar}<div className="engaged-values">{rows.map(([label,value], index) => <section key={label}><PercentageText id={`${id}/${index}`} initial={value} label={label}/><span>{label}</span></section>)}</div></>;
-  return <>{bar}<div className={`${className}-list`}>{rows.map(([label,value], index) => <div key={label}><i/><span>{label}</span><PercentageText id={`${id}/${index}`} initial={value} label={label}/></div>)}</div></>;
-}
-
-function RetentionNotice() {
-  return <article className="analytics-large-card retention-notice">
-    <h2>Audience Retention</h2><p>Average view duration · Lifetime</p>
-    <div><Clock size={26}/><span>No audience retention data available for this video yet. Processing can take up to two days.</span></div>
-  </article>;
-}
-
-const videoTabs = ["Overview","Reach","Engagement","Audience"] as const;
-type VideoAnalyticsTab = typeof videoTabs[number];
-
-function VideoAnalyticsPage({ video, imageSrc, graphData, analyticsTab, editMode, onBack, onToggleEdit, onAnalyticsTabChange, onGraphChange, onImageChange }: { video: PublishedVideo; imageSrc?: string; graphData: VideoGraphData; analyticsTab: VideoAnalyticsTab; editMode: boolean; onBack: () => void; onToggleEdit: () => void; onAnalyticsTabChange: (tab: VideoAnalyticsTab) => void; onGraphChange: (key: keyof VideoGraphData, data: number[]) => void; onImageChange: (file: File) => void }) {
-  const currentShort = !!video.featured;
-  const views = currentShort ? "402" : video.views;
-  const titleTapCountRef = useRef(0);
-  const titleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { track, current, sync, select } = useCarousel(analyticsTab);
-
-  function handleTitleTap() {
-    titleTapCountRef.current += 1;
-    if (titleTapCountRef.current >= 2) {
-      if (titleTapTimerRef.current) clearTimeout(titleTapTimerRef.current);
-      titleTapCountRef.current = 0;
-      titleTapTimerRef.current = null;
-      onToggleEdit();
-      return;
-    }
-    if (titleTapTimerRef.current) clearTimeout(titleTapTimerRef.current);
-    titleTapTimerRef.current = setTimeout(() => {
-      titleTapCountRef.current = 0;
-      titleTapTimerRef.current = null;
-    }, 700);
-  }
-
-  function selectAnalyticsTab(tab: VideoAnalyticsTab) {
-    if (editMode) return;
-    onAnalyticsTabChange(tab);
-    document.querySelector(".screen-scroll")?.scrollTo({ top: 0 });
-  }
-
-  const swipe = useSwipeTabs(videoTabs,analyticsTab,selectAnalyticsTab);
-  return (
-    <section {...swipe} className="video-analytics-page">
-      <header className="video-analytics-header">
-        <button type="button" aria-label="Back to pencil page" onClick={onBack}><SvgIcon name="detail-back" size={30} /></button>
-        <ImageUpload src={imageSrc} label={`${video.title} thumbnail`} onChange={onImageChange} className="video-analytics-thumbnail" />
-        <button className={editMode ? "analytics-title editing" : "analytics-title"} type="button" onClick={handleTitleTap} aria-label={editMode ? "Double tap to save analytics" : "Double tap to edit analytics"} aria-pressed={editMode}><span>{video.title}</span></button><Sparkle />
-      </header>
-
-      <nav className="analytics-tabs" aria-label="Video analytics sections">
-        {videoTabs.map((tab) => <button key={tab} className={analyticsTab === tab ? "active" : ""} type="button" aria-current={analyticsTab === tab ? "page" : undefined} onClick={() => selectAnalyticsTab(tab)}><span>{tab}</span></button>)}
-      </nav>
-
-      {analyticsTab === "Overview" ? <>
-        <h1 className="analytics-summary">{currentShort ? "Nice! This Short got 402 views. That’s similar to the 220–560 you usually get." : "This video has gotten " + views + " views since it was published"}</h1>
-
-        <div ref={track} className="analytics-carousel" aria-label="Analytics cards" onScroll={sync}>
-          <article className="overview-chart-card">
-            <span>Views</span><strong><span>{views}</span><SvgIcon name="check-circle-green" size={20} /></strong><p>About the same as usual</p>
-            <div className="chart-shell views-chart-shell">
-              <div className="chart-y-labels"><span>570</span><span>380</span><span>190</span><span>0</span></div>
-              <EditableLineChart data={graphData.views} shadowData={graphData.viewsShadow || defaultVideoGraphs.viewsShadow} max={570} color="#00a9c7" fill editMode={editMode} onChange={(data) => onGraphChange("views", data)} onShadowChange={(data) => onGraphChange("viewsShadow", data)} />
-              <div className="chart-x-labels"><span>0</span><span>51 minutes</span></div>
-            </div>
-          </article>
-          <article className="overview-chart-card">
-            <span>Subscribers</span><strong>0</strong>
-            <div className="chart-shell subscriber-chart-shell">
-              <div className="chart-y-labels"><span>3</span><span>2</span><span>1</span><span>0</span></div>
-              <EditableLineChart data={graphData.subscribers} max={3} color="#00a9c7" editMode={editMode} onChange={(data) => onGraphChange("subscribers", data)} />
-              <div className="chart-x-labels"><span>0</span><span>51 minutes</span></div>
-            </div>
-          </article>
-        </div>
-        <div className="carousel-dots" aria-label="Choose analytics graph">
-          <button className={current === 0 ? "active" : ""} type="button" aria-label="Show Views graph" aria-current={current === 0 ? "true" : undefined} onClick={() => select(0)} />
-          <button className={current === 1 ? "active" : ""} type="button" aria-label="Show Subscribers graph" aria-current={current === 1 ? "true" : undefined} onClick={() => select(1)} />
-        </div>
-
-        {currentShort ? <RetentionNotice/> : <article className="analytics-large-card retention-card">
-          <div className="retention-heading"><h2>Audience Retention</h2><strong>0:19 (65.0%)</strong></div><p>Average view duration · Lifetime</p>
-          <div className="chart-shell retention-chart-shell">
-            <div className="chart-y-labels"><span>100%</span><span>66%</span><span>33%</span><span>0%</span></div>
-            <EditableLineChart data={graphData.retention} max={140} color="#d24b90" editMode={editMode} onChange={(data) => onGraphChange("retention", data)} />
-            <div className="chart-x-labels"><span>0:00</span><span>0:30</span></div>
-          </div>
-        </article>}
-
-        <article className="analytics-large-card realtime-card">
-          <h2>Realtime</h2><strong>{views}</strong><p>Views · 48 hours</p><EditableBarChart data={graphData.realtime} editMode={editMode} onChange={data => onGraphChange("realtime", data)} className="recent-bars" />
-        </article>
-      </> : analyticsTab === "Reach" ? (
-        <section className="reach-page-content">
-          <article className="reach-card reach-views-card">
-            <span>Views</span><strong><span>{views}</span><SvgIcon name="check-circle-green" size={21} /></strong><p>About the same as usual</p>
-            <div className="chart-shell reach-chart-shell">
-              <div className="chart-y-labels"><span>570</span><span>380</span><span>190</span><span>0</span></div>
-              <EditableLineChart data={graphData.reachViews || defaultVideoGraphs.reachViews} shadowData={graphData.reachViewsShadow || defaultVideoGraphs.reachViewsShadow} max={570} color="#6254db" fill editMode={editMode} onChange={(data) => onGraphChange("reachViews", data)} onShadowChange={(data) => onGraphChange("reachViewsShadow", data)} />
-              <div className="chart-x-labels"><span>0</span><span>51 minutes</span></div>
-            </div>
-          </article>
-
-          <article className="reach-card traffic-card">
-            <h2>How viewers find this video</h2><p>Views · Since published</p>
-            <VideoDistribution id="reach/traffic" className="traffic" rows={[["Shorts feed","93.8%"],["Other YouTube features","3.5%"],["YouTube search","2.5%"],["Channel pages","0.2%"],["Other","0.0%"]]}/>
-          </article>
-
-          <article className="reach-card playlists-card">
-            <h2>External sites or apps</h2><p>Views · Since published</p><div><SvgIcon name="detail-info" size={25}/><span>Not enough traffic data to show this report</span></div>
-          </article>
-
-          <article className="reach-card search-terms-card">
-            <h2>YouTube search terms</h2><p>Views · Since published</p>
-            <PercentageRows title="reach/search-terms" rows={[["hot girls", "10.0%"], ["vespa modified", "10.0%"]]}/>
-          </article>
-
-          <article className="reach-card playlists-card">
-            <h2>Content suggesting this Short</h2><p>Views · Since published</p><div><SvgIcon name="detail-info" size={25}/><span>Not enough traffic data to show this report</span></div>
-          </article>
-
-          <article className="reach-card playlists-card">
-            <h2>Playlists featuring this Short</h2><p>Views · Since published</p><div><SvgIcon name="detail-info" size={25} /><span>Not enough traffic data to show this report</span></div>
-          </article>
-        </section>
-      ) : analyticsTab === "Engagement" ? (
-        <section className="engagement-page-content">
-          <div ref={track} className="engagement-carousel" aria-label="Engagement metric graphs" onScroll={sync}>
-            <EngagementMetricCard label="Engaged views" value="171" yLabels={["180", "120", "60", "0"]} xStart="0" xEnd="52 minutes" data={graphData.engagedViews || defaultVideoGraphs.engagedViews} shadowData={graphData.engagedViewsShadow || defaultVideoGraphs.engagedViewsShadow} max={180} editMode={editMode} onChange={(data) => onGraphChange("engagedViews", data)} onShadowChange={(data) => onGraphChange("engagedViewsShadow", data)} />
-            <EngagementMetricCard label="Unique viewers" value="0" yLabels={["3", "2", "1", "0"]} xStart="Dec 12" xEnd="Dec 13" data={graphData.uniqueViewers || defaultVideoGraphs.uniqueViewers} shadowData={graphData.uniqueViewersShadow || defaultVideoGraphs.uniqueViewersShadow} max={3} editMode={editMode} onChange={(data) => onGraphChange("uniqueViewers", data)} onShadowChange={(data) => onGraphChange("uniqueViewersShadow", data)} />
-            <EngagementMetricCard label="Watch time (hours)" value="1.3" note="About the same as usual" yLabels={["2.0", "1.3", "0.6", "0.0"]} xStart="0" xEnd="52 minutes" data={graphData.watchTime || defaultVideoGraphs.watchTime} shadowData={graphData.watchTimeShadow || defaultVideoGraphs.watchTimeShadow} max={2} editMode={editMode} onChange={(data) => onGraphChange("watchTime", data)} onShadowChange={(data) => onGraphChange("watchTimeShadow", data)} />
-            <EngagementMetricCard label="Average view duration" value="0:19" note="About the same as usual" yLabels={["0:21", "0:14", "0:07", "0:00"]} xStart="0" xEnd="52 minutes" data={graphData.averageDuration || defaultVideoGraphs.averageDuration} shadowData={graphData.averageDurationShadow || defaultVideoGraphs.averageDurationShadow} max={21} editMode={editMode} onChange={(data) => onGraphChange("averageDuration", data)} onShadowChange={(data) => onGraphChange("averageDurationShadow", data)} />
-          </div>
-          <div className="engagement-dots" aria-label="Choose engagement graph">{[0, 1, 2, 3].map((index) => <button key={index} className={current === index ? "active" : ""} type="button" aria-label={`Show engagement graph ${index + 1}`} aria-current={current === index ? "true" : undefined} onClick={() => select(index)} />)}</div>
-
-          <article className="engagement-card hype-card">
-            <h2>Hype</h2><p>First 7 days</p><div><section><strong>0</strong><span>Hype points</span></section><section><strong>0</strong><span>Hypes</span></section></div>
-          </article>
-
-          <article className="engagement-card viewers-engaged-card">
-            <h2>How viewers engaged</h2><p>Since published</p><VideoDistribution id="engagement/viewers" className="engaged" rows={[["Stayed to watch","51.0%"],["Swiped away","49.0%"]]}/>
-          </article>
-
-          {currentShort ? <RetentionNotice/> : <article className="analytics-large-card engagement-retention-card">
-            <div className="retention-heading"><h2>Audience Retention</h2><strong>0:11 (40.8%)</strong></div><p>Average view duration · Lifetime</p>
-            <div className="chart-shell retention-chart-shell">
-              <div className="chart-y-labels"><span>100%</span><span>66%</span><span>33%</span><span>0%</span></div>
-              <EditableLineChart data={graphData.engagementRetention || defaultVideoGraphs.engagementRetention} max={120} color="#d24b90" editMode={editMode} onChange={(data) => onGraphChange("engagementRetention", data)} />
-              <div className="chart-x-labels"><span>0:00</span><span>0:28</span></div>
-            </div>
-          </article>}
-        </section>
-      ) : (
-        <section className="audience-page-content">
-          <div ref={track} className="engagement-carousel" aria-label="Audience metric graphs" onScroll={sync}>
-            <EngagementMetricCard label="Unique viewers" value="0" yLabels={["3", "2", "1", "0"]} xStart="Dec 12" xEnd="Dec 13" data={graphData.uniqueViewers || defaultVideoGraphs.uniqueViewers} shadowData={graphData.uniqueViewersShadow || defaultVideoGraphs.uniqueViewersShadow} max={3} color="#932bc5" editMode={editMode} onChange={(data) => onGraphChange("uniqueViewers", data)} onShadowChange={(data) => onGraphChange("uniqueViewersShadow", data)} />
-            <EngagementMetricCard label="Subscribers" value="0" yLabels={["3", "2", "1", "0"]} xStart="0" xEnd="52 minutes" data={graphData.subscribers || defaultVideoGraphs.subscribers} shadowData={graphData.subscribersShadow || defaultVideoGraphs.subscribersShadow} max={3} color="#932bc5" editMode={editMode} onChange={(data) => onGraphChange("subscribers", data)} onShadowChange={(data) => onGraphChange("subscribersShadow", data)} />
-          </div>
-          <div className="engagement-dots" aria-label="Choose audience graph">{[0, 1].map((index) => <button key={index} className={current === index ? "active" : ""} type="button" aria-label={`Show audience graph ${index + 1}`} aria-current={current === index ? "true" : undefined} onClick={() => select(index)} />)}</div>
-
-          <article className="audience-card audience-report-card">
-            <h2>Audience by watch behavior</h2><p>Unique viewers · Since published</p><div><SvgIcon name="detail-info" size={25} /><span>Not enough data to show this report</span></div>
-          </article>
-          <article className="audience-card viewers-also-card"><h2>Viewers also watch</h2><p>Last 90 days</p><span>Not enough data to show this report</span></article>
-
-          <article className="audience-card device-card">
-            <h2>Device type</h2><p>Watch time (hours) · Since published</p><VideoDistribution id="audience/devices" className="device" rows={[["Mobile","77.8%"],["Tablet","12.6%"],["Computer","4.9%"],["TV","4.5%"]]}/>
-          </article>
-
-          {["Age","Gender","Top geographies","Top subtitle/CC languages"].map(title => <article className="audience-card audience-report-card" key={title}>
-            <h2>{title}</h2><p>{title === "Age" || title === "Gender" ? "Since published · Views" : "Views · Since published"}</p>
-            <div><SvgIcon name="detail-info" size={25}/><span>Nothing to show for these dates</span></div>
-          </article>)}
-          <AudiencePercentageCard title="Watch time from subscribers" subtitle="Watch time (hours) · Since published" rows={[["Not subscribed","100.0%"]]} />
-        </section>
-      )}
-    </section>
-  );
-}
-
 const LICENSE_RECHECK_MS = 30_000;
 
 export default function Home() {
@@ -682,7 +425,6 @@ function Studio() {
   const [importError, setImportError] = useState("");
   const [editMode, setEditMode] = useState(false);
   const [topGapEnabled, setTopGapEnabled] = useStudioValue(topGapStorageKey, false);
-  const [videoGraphs, setVideoGraphs] = useStudioValue<Record<number, VideoGraphData>>(videoGraphStorageKey, {});
   const [channelGraphs, setChannelGraphs] = useStudioValue<Record<string, number[]>>(channelGraphStorageKey, {});
   const [percentages, setPercentages] = useStudioValue<Record<string, string>>(percentageStorageKey, {});
   const canvasRef = useRef<HTMLElement>(null);
@@ -756,13 +498,6 @@ function Studio() {
     document.querySelector(".screen-scroll")?.scrollTo({ top: 0 });
   }
 
-  function updateGraph(videoIndex: number, key: keyof VideoGraphData, data: number[]) {
-    setVideoGraphs(current => ({
-      ...current,
-      [videoIndex]: { ...defaultVideoGraphs, ...current[videoIndex], [key]: data },
-    }));
-  }
-
   function updateChannelGraph(key: string, points: number[]) {
     setChannelGraphs(current => ({ ...current, [key]: points }));
   }
@@ -807,7 +542,6 @@ function Studio() {
     }
   }
 
-  const selectedGraphs = selectedVideoIndex === null ? defaultVideoGraphs : { ...defaultVideoGraphs, ...videoGraphs[selectedVideoIndex] };
 
   return (
     <main className={`reference-canvas${editMode ? " text-edit-mode" : ""}${topGapEnabled ? " phone-top-gap" : ""}`} ref={canvasRef}>
@@ -830,7 +564,9 @@ function Studio() {
         }}>
           {selectedVideoIndex !== null ? (
             videoAnalyticsOpen ? (
-              <VideoAnalyticsPage key={videoAnalyticsTab} video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} graphData={selectedGraphs} analyticsTab={videoAnalyticsTab} editMode={editMode} onBack={closeVideoAnalytics} onToggleEdit={toggleTextEditing} onAnalyticsTabChange={setVideoAnalyticsTab} onGraphChange={(key, data) => updateGraph(selectedVideoIndex, key, data)} onImageChange={file => updateImage(`video-${selectedVideoIndex}`, file)} />
+              <VideoAnalyticsPage key={selectedVideoIndex} video={videos[selectedVideoIndex]} videoIndex={selectedVideoIndex}
+                images={imageUploads} onImageChange={updateImage} analyticsTab={videoAnalyticsTab}
+                onAnalyticsTabChange={setVideoAnalyticsTab} onBack={closeVideoAnalytics} onToggleEdit={toggleTextEditing} />
             ) : (
               <VideoDetailPage video={videos[selectedVideoIndex]} imageSrc={images[selectedVideoIndex]} editMode={editMode} onBack={closeVideo} onToggleEdit={toggleTextEditing} onOpenAnalytics={openVideoAnalytics} onComments={() => {if (!editMode) {selectPage("Community");setSection("Comments");}}} onImageChange={file => updateImage(`video-${selectedVideoIndex}`, file)} />
             )
@@ -840,7 +576,7 @@ function Studio() {
         </div>
         </PercentageProvider>
       </div>
-      <BottomNavigation active={activePage} onSelect={selectPage} onToggleTopGap={toggleTopGap} />
+      <BottomNavigation active={videoAnalyticsOpen ? "Analytics" : activePage} onSelect={selectPage} onToggleTopGap={toggleTopGap} />
     </main>
   );
 }

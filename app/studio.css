@@ -239,7 +239,7 @@
 .reference-canvas .header-actions button:first-child { left:auto; }
 .header-actions button:first-child img { width:29px; height:29px; max-width:none; }
 .reference-canvas .screen-scroll { font-family:Roboto,"Segoe UI",Arial,sans-serif; }
-.reference-canvas :is(.channel-copy,.analytics-heading,.video-analytics-page,.video-detail-page) :is(h1,h2),.reference-canvas .latest-title,.reference-canvas .earn h1 { font-weight:700; }
+.reference-canvas :is(.channel-copy,.analytics-heading,.video-detail-page) :is(h1,h2),.reference-canvas .latest-title,.reference-canvas .earn h1 { font-weight:700; }
 .reference-canvas .latest-video-row h3 { font-weight:400; }
 .reference-canvas .latest-card-accurate.expanded { height:411px; }
 .reference-canvas .published-content-list { gap:17px; top:374px; }
@@ -261,50 +261,16 @@
 .detail-performance-card { min-height:242px; padding:19px 18px 10px; }
 .detail-performance-card > p { margin:6px 0 3px; }
 .detail-performance-rows .performance-row { min-height:40px; }
-.video-analytics-header,.analytics-tabs { position:sticky; top:0; background:var(--page); z-index:6; height:53px; }
-.video-analytics-header > .video-analytics-thumbnail { width:23px; height:39px; flex:0 0 23px; }
-.video-analytics-header > button:first-child { width:41px; margin-right:2px; }
-.analytics-tabs { display:flex; gap:27px; top:53px; height:54px; }
-.analytics-tabs button { font-size:18px; font-weight:500; }
-.analytics-tabs button.active::after { left:0; right:0; }
-.analytics-summary { font-size:22px; line-height:26px; width:100%; margin:18px auto; letter-spacing:-.2px; }
-.video-analytics-page :is(.engagement-carousel,.analytics-carousel) { gap:8px; }
-.video-analytics-page :is(.overview-chart-card,.engagement-metric-card,.reach-views-card) { position:relative; height:276px; flex-basis:345px; padding:18px; background:var(--card); }
-.video-analytics-page :is(.overview-chart-card,.engagement-metric-card,.reach-views-card) > strong { font-weight:650; font-size:27px; }
-.video-analytics-page :is(.overview-chart-card,.engagement-metric-card,.reach-views-card) > p { color:#777; font-size:13.5px; }
-.video-analytics-page :is(.overview-chart-card,.engagement-metric-card,.reach-views-card) .chart-shell { position:absolute; bottom:18px; left:18px; right:18px; height:130px; width:auto; margin:0; padding:0 0 0 31px; overflow:visible; }
-.video-analytics-page .chart-shell:not(.retention-chart-shell) .editable-line-chart { width:100%; height:106px; touch-action:pan-y pan-x; }
-.video-analytics-page .chart-shell .chart-editing { touch-action:none !important; }
-.video-analytics-page .chart-shell:not(.retention-chart-shell) .chart-y-labels { top:-7px; bottom:17px; left:0; width:31px; }
-.video-analytics-page .chart-shell:not(.retention-chart-shell) .chart-x-labels { left:31px; bottom:0; right:0; }
-.retention-notice { padding:19px 18px 22px; }
-.retention-notice h2 { font-size:20px; line-height:26px; }
-.retention-notice p { color:#aaa; margin:5px 0 21px; line-height:21px; }
-.retention-notice div { background:#363636; display:flex; gap:12px; align-items:flex-start; color:#aaa; font-size:16px; line-height:19px; border-radius:5px; padding:17px 22px; }
-.retention-notice svg { color:#777; flex:none; }
-.realtime-card { position:relative; }
-.recent-bars { height:44px; width:174px; top:74px; right:18px; gap:2px; border-bottom:1px solid #555; }
-.recent-bars i { width:3px; flex:none; background:#00afcd; }
-.audience-page-content .engagement-metric-card { height:255px; }
-.engagement-page-content .retention-notice { margin-top:17px; }
-.engagement-page-content .hype-card > div section + section { border-left:1px solid #393939; padding-left:35px; }
 .text-edit-mode .studio-page button:not(.image-upload):not([data-edit-control]):not(:has([contenteditable=true])) { pointer-events:none; }
 .geography .geography-edit { margin-left:auto; font-size:16px; padding:6px 12px; border:1px solid #555; border-radius:18px; }
 .geography .geography-edit + .sparkle { margin-left:0; }
 .percentage-text input,.shared-label input { color:inherit; font:inherit; background:#303030; border:1px solid #777; border-radius:4px; padding:2px 4px; min-width:0; }
 .percentage-text input { width:6em; text-align:right; }
 .shared-label input { width:100%; }
-.search-terms-card .audience-rows { gap:18px; margin-top:18px; }
-.search-terms-card .audience-progress { margin-top:9px; background:#454545; }
-.search-terms-card .audience-progress i { background:#6254db; }
 
 
 .long-form .line-card { height:276px; }
 .studio-page .media-item,.shelf .rail { scroll-snap-align:start; }
-.traffic-bar i { min-width:4px; flex-shrink:1 !important; }
-.traffic-list { gap:17px; margin-top:23px; }
-.search-terms-card { height:auto; min-height:198px; }
-.video-analytics-page .hype-card > div { grid-template-columns:120px 1fr; margin-top:20px; }
 .reference-canvas .latest-card-accurate .performance-list { height:179px; }
 .latest-card-accurate .performance-row { height:40px; }
 .latest-card-accurate .comments-section { padding-top:20px; }

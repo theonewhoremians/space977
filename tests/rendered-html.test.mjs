@@ -60,7 +60,7 @@ test("server-renders the protected license admin route", async () => {
 });
 
 test("keeps privileged Supabase credentials out of browser code", async () => {
-  const [supabaseClient, licenseClient, page, styles, youtubeRoute, images, textEdits, lineChart] = await Promise.all([
+  const [supabaseClient, licenseClient, page, styles, youtubeRoute, images, textEdits, lineChart, videoGraphs, analytics] = await Promise.all([
     readFile(new URL("../lib/supabase.ts", import.meta.url), "utf8"),
     readFile(new URL("../lib/license.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
@@ -69,6 +69,8 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
     readFile(new URL("../app/studio-images.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/text-edits.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/editable-line-chart.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/video-graphs.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/video-analytics.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(supabaseClient, /VITE_SUPABASE_PUBLISHABLE_KEY/);
@@ -94,8 +96,9 @@ test("keeps privileged Supabase credentials out of browser code", async () => {
   assert.match(images, /creator-studio-card-images-v1/);
   assert.match(page, /aria-pressed=\{topGapEnabled\}/);
   assert.match(page, /phone-top-gap/);
-  assert.match(page, /viewsShadow/);
-  assert.match(page, /onShadowChange/);
+  assert.match(videoGraphs, /viewsShadow/);
+  assert.match(analytics, /onShadowChange/);
+  assert.match(analytics, /onLowerChange/);
   assert.match(lineChart, /gray points for the shadow/);
   assert.doesNotMatch(page, /stroke="rgba\(180,180,180,\.7\)"/);
   assert.match(page, /className="engagement-stats" role="button"/);

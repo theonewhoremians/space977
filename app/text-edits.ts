@@ -32,7 +32,9 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     const root = canvas.current?.querySelector<HTMLElement>(".page-content");
     if (!root) return;
     const key = "creator-studio-fields-v1/" + page;
-    const sharedKey = page.startsWith("Content-") ? "creator-studio-fields-v1/Content"
+    const video = page.match(/^VideoAnalytics-\d+(?=-)/)?.[0];
+    const sharedKey = video ? "creator-studio-fields-v1/" + video
+      : page.startsWith("Content-") ? "creator-studio-fields-v1/Content"
       : page.startsWith("Community-") ? "creator-studio-fields-v1/Community" : key;
     // Older saves could include the entire profile image button in a text slot.
     const pages = readSetting<Record<string, string[]>>(legacyKey, {});
@@ -60,7 +62,8 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
       // Only positional saves require a matching layout. New fields use stable groups.
       const migrate = !Object.keys(fields).length && legacy?.length === elements.length ? legacy : null;
       elements.forEach((el, index) => {
-        const group = el.closest<HTMLElement>("[data-text-group]")?.dataset.textGroup || "page";
+        const section = el.closest<HTMLElement>("[data-text-group]");
+        const group = section?.dataset.textGroup || "page";
         const count = counts.get(group) || 0;
         counts.set(group, count + 1);
         const id = group + "/" + count;
@@ -68,9 +71,13 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
           const value = textFromLegacy(migrate[index]);
           if (value !== el.textContent) fields[id] = value;
         }
-        // View all and search mount the same items in different orders.
-        const sharedItem = /^(media-|shelf-|comment-|reply-)/.test(group);
-        const value = sharedItem ? shared[id] ?? fields[id] : fields[id];
+        // Reports repeated in two tabs share a group within this video. Old
+        // per-tab saves used positional fields before the reports had names.
+        const sharedItem = !!video || /^(media-|shelf-|comment-|reply-)/.test(group);
+        const start = section?.dataset.legacyStart;
+        const position = el.dataset.legacyIndex ?? (start ? Number(start) + count : undefined);
+        const previous = video && position !== undefined ? fields["page/" + position] : undefined;
+        const value = sharedItem ? shared[id] ?? fields[id] ?? previous : fields[id];
         if (typeof value === "string" && (fieldText(el) !== value || (!editing && el.querySelector(":not(br)")))) el.innerText = value;
         ids.set(el, { key: sharedItem ? sharedKey : key, id, value: fieldText(el) });
         el.dataset.studioField = id;

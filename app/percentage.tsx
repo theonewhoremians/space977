@@ -42,7 +42,7 @@ export function PercentageText({ id, initial, label }: { id: string; initial: st
     onFocus={event => event.currentTarget.select()}
     onChange={event => {
       const next = event.target.value;
-      if (/^\s*\d{0,3}(?:\.\d*)?\s*%?\s*$/.test(next)) percentages.update(id, next);
+      if (/^\s*<?\s*\d{0,3}(?:\.\d*)?\s*%?\s*$/.test(next)) percentages.update(id, next);
     }}
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
   /> : !display || display.endsWith("%") ? display : display + "%"}</strong>;

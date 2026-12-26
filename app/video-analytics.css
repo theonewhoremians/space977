@@ -1,0 +1,119 @@
+@import "@fontsource-variable/roboto";
+
+/* The phone canvas is 436 units wide, scaled by the app to the device width. */
+.va {
+  --accent:#0db3c8;
+  --grid-color:#484848;
+  --pad:17.5px;
+  font-family:Roboto,"Roboto Variable",Arial,sans-serif;
+  font-size:16px;
+  line-height:21px;
+  padding-bottom:17.5px;
+  overflow-wrap:anywhere;
+}
+.va-reach { --accent:#5b4fd5; }
+.va-engagement { --accent:#e63896; }
+.va-audience,.va-geography { --accent:#932bc5; }
+.va button,.va [role=button] { cursor:pointer; }
+.va-header,.va-tabs {
+  position:sticky;
+  margin-inline:-17px;
+  padding-inline:17px;
+  background:var(--page);
+  z-index:5;
+  display:flex;
+  top:0;
+  height:53px;
+  align-items:center;
+}
+.va-header > button:first-child { display:grid; place-items:center; width:44.5px; padding-right:16px; flex:none; }
+.va-header .image-upload { width:22px; height:39px; border-radius:3px; margin-right:10px; flex:none; }
+.va-header .image-upload-placeholder { font-size:6px; line-height:8px; padding:0; }
+.va-header .sparkle { width:26px; height:26px; flex:none; margin-inline:11px 2px; }
+.va-title { min-width:0; flex:1; text-align:left; font-size:22px; font-weight:700; line-height:28px; touch-action:manipulation; }
+.va-title span,.va-videos :is(span,small):not(.image-upload-placeholder) { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.va-tabs { height:54px; top:53px; gap:28.5px; box-shadow:inset 0 -1px #404040; overflow-x:auto; scrollbar-width:none; }
+.va-tabs button { position:relative; font-size:17.8px; font-weight:500; color:#aaa; height:100%; flex:none; }
+.va-tabs [aria-current] { color:var(--primary); }
+.va-tabs [aria-current]::after { content:""; position:absolute; inset:auto 0 0; height:2.2px; background:currentColor; }
+.va-content { padding-top:18.5px; }
+.va h1 { text-align:center; font-size:22.2px; line-height:26.7px; font-weight:700; white-space:pre-line; margin-bottom:18px; }
+.va h2 { font-weight:700; font-size:20px; line-height:26px; }
+.va h2 svg { display:inline-block; vertical-align:-2px; margin-left:6px; }
+.va h3 { font-weight:500; }
+.va p { color:#aaa; margin-top:4px; }
+.va strong { font-weight:500; }
+.va-pair { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.va-pair > :first-child { min-width:0; }
+.va-card { position:relative; background:var(--card); padding:var(--pad); border-radius:13.3px; }
+.va-open { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; }
+.va-content > .va-card + .va-card { margin-top:17.65px; }
+.va .rail { display:flex; margin-inline:-17px; padding-inline:17px; gap:8.5px; overflow-x:auto; scrollbar-width:none; overscroll-behavior-inline:contain; }
+.va .slide-dots { height:44.4px; }
+.va .va-number { font-size:26.6px; line-height:32px; display:flex; align-items:center; gap:5px; font-weight:700; }
+.va-metric { min-height:275.5px; padding-bottom:171px; }
+.va-audience .va-metric { min-height:253.5px; padding-bottom:149px; }
+.va-metric h3 { color:#aaa; margin-bottom:5px; }
+.va-up { background:#21a443; border-radius:50%; padding:2.5px; color:#202020; }
+.va-metric p { color:#21a443; font-size:13.3px; line-height:18px; margin-top:4px; }
+.va-plot { position:absolute; left:var(--pad); right:var(--pad); bottom:42.6px; height:105.4px; color:#aaa; font-size:11px; line-height:14px; }
+.va-plot small { position:absolute; left:0; transform:translateY(-50%); font-size:inherit; }
+.va-plot svg { width:100%; height:100%; overflow:visible; touch-action:pan-x pan-y; }
+.va-plot svg.chart-editing { touch-action:none; overflow:hidden; }
+.va-plot footer { display:flex; justify-content:space-between; margin-top:10px; }
+.va-plot .va-days { padding-right:18.5px; }
+.va-retention { min-height:332px; padding-bottom:263.5px; }
+.va-retention .va-pair > strong { font-size:17.6px; font-weight:400; }
+.va-retention .va-plot { height:183px; bottom:49.5px; font-size:13.3px; line-height:18px; }
+
+.va-live { padding-bottom:18.5px; }
+.va-live > strong { margin-top:17px; max-width:50%; }
+.va-live > p { margin-top:6px; max-width:50%; }
+.va-live h3 { margin:19px 0 13px; padding-top:19px; border-top:1px solid #484848; }
+.va-live .bars { height:45px; gap:1px; border-bottom:1px solid #484848; right:var(--pad); top:72px; }
+.va-source { display:flex; align-items:center; gap:13px; min-height:34px; }
+.va-source strong { margin-left:auto; }
+.va-source .bars { position:static; flex:none; height:19px; width:58px; gap:.3px; }
+.va-source .bars i { min-width:0; }
+.va-hype { display:flex; margin-top:23px; }
+.va-hype > div:first-child { min-width:102.5px; padding-right:10px; }
+.va-hype > div + div { border-left:1px solid #393939; padding-left:53px; }
+
+.va-segments { display:flex; gap:2.25px; margin-top:19.5px; height:13.3px; overflow:hidden; border-radius:9px; background:#202020; }
+.va-segments i { min-width:10px; flex-shrink:1; }
+.va-legend { margin-top:22.25px; display:grid; gap:18.3px; }
+.va-legend > div { display:flex; align-items:center; gap:13px; }
+.va-legend i { width:11.6px; height:11.6px; border-radius:50%; flex:none; }
+.va-legend strong { margin-left:auto; }
+.va-legend small,.va-videos small { display:block; font-size:13.5px; color:#aaa; line-height:17px; }
+.va-split { display:flex; justify-content:space-between; margin-top:22.25px; }
+.va-split > div { display:flex; flex-direction:column-reverse; gap:4px; }
+.va-split > div:last-child { text-align:right; }
+.va-split strong { font-size:20px; line-height:26px; font-weight:700; }
+.va-progress { display:grid; gap:21.7px; margin-top:19.5px; }
+.va-meter { height:7px; border-radius:7px; margin-top:8px; background:#373737; }
+.va-meter i { display:block; height:100%; border-radius:inherit; background:var(--accent); }
+.va-reach .va-meter i { background:#5a48d0; }
+.va-message { display:flex; color:#aaa; line-height:19px; gap:12px; padding:17.5px 22px; margin-top:28px; background:#353535; border-radius:5px; }
+.va-message svg { color:#777; flex:none; }
+.va-videos { display:grid; margin-top:19.5px; gap:17.65px; }
+.va-videos > div { display:flex; align-items:center; gap:13px; min-width:0; }
+.va-videos .image-upload { width:62px; height:36px; border-radius:4px; flex:none; }
+.va-videos .image-upload-placeholder { font-size:9px; line-height:10px; padding:1px; }
+.va-videos > div > div { flex:1; min-width:0; }
+.va-suggestions { padding-bottom:25px; }
+.va-watched .va-videos { margin-top:23px; gap:15.5px; }
+.va-watched .va-videos small { margin-top:3px; }
+.va-watched > small { display:block; margin-top:13px; color:#aaa; font-size:16px; }
+
+.va-periods button { background:#252525; border-radius:9px; padding:0 13px; height:35.5px; font-size:15.5px; font-weight:500; }
+.va-periods [aria-pressed=true] { background:#efefef; color:#101010; }
+.va-periods button:nth-child(3) { position:relative; margin-left:10px; }
+.va-periods button:nth-child(3)::before { content:""; position:absolute; left:-10px; top:0; bottom:0; width:1px; background:#303030; }
+.va-dates { margin-top:28px; color:#aaa; font-size:13.5px; line-height:18px; }
+.va-geography .va-progress { gap:26.3px; margin-top:24px; }
+.va-geography .va-meter { background:#272727; }
+.va [contenteditable=true] { min-width:4px; min-height:1em; }
+.va [contenteditable=true]:empty::before { content:"\200b"; }
+.va .va-videos [contenteditable=true]:focus,.va-title [contenteditable=true]:focus { text-overflow:clip; }
+.va .percentage-text input { height:1.6em; }

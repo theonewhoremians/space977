@@ -15,6 +15,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^6.0.0",
     "@supabase/functions-js": "2.110.8",
     "drizzle-orm": "0.45.2",
     "lucide-react": "^0.468.0",
