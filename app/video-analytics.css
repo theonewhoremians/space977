@@ -113,7 +113,5 @@
 .va-dates { margin-top:28px; color:#aaa; font-size:13.5px; line-height:18px; }
 .va-geography .va-progress { gap:26.3px; margin-top:24px; }
 .va-geography .va-meter { background:#272727; }
-.va [contenteditable=true] { min-width:4px; min-height:1em; }
-.va [contenteditable=true]:empty::before { content:"\200b"; }
 .va .va-videos [contenteditable=true]:focus,.va-title [contenteditable=true]:focus { text-overflow:clip; }
 .va .percentage-text input { height:1.6em; }

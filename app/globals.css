@@ -670,6 +670,15 @@ button { font:inherit; color:inherit; }
   outline-color:#ff0033;
   background:rgba(255,255,255,.04);
 }
+.text-edit-mode .page-content [data-empty-field] {
+  min-width:2em;
+  min-height:1.15em;
+  min-height:1lh;
+  -webkit-user-select:text;
+  user-select:text;
+}
+.text-edit-mode .page-content [data-empty-field="inline"] { display:inline-block; }
+.text-edit-mode .metric-card-accurate strong > [data-empty-field] { flex:1; }
 
 .video-detail-page {
   min-height:1125px;

@@ -42,6 +42,16 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
     let legacy = Array.isArray(old) ? old.filter(value => typeof value === "string" && !value.includes("creator-heart-avatar")) : null;
     const ids = new WeakMap<HTMLElement, { key: string; id: string; value: string }>();
 
+    // Browsers may leave a <br> or a nested empty line after the last deletion.
+    // Keep the field tappable without inserting placeholder text into the save.
+    function sizeEmptyField(el: HTMLElement, value: string) {
+      if (!editing || value.trim()) {
+        delete el.dataset.emptyField;
+      } else if (!el.dataset.emptyField) {
+        el.dataset.emptyField = getComputedStyle(el).display === "inline" ? "inline" : "true";
+      }
+    }
+
     function persist(fields: Fields) {
       if (!saveStudioValue(key, fields)) return;
       if (legacy) {
@@ -79,10 +89,12 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
         const previous = video && position !== undefined ? fields["page/" + position] : undefined;
         const value = sharedItem ? shared[id] ?? fields[id] ?? previous : fields[id];
         if (typeof value === "string" && (fieldText(el) !== value || (!editing && el.querySelector(":not(br)")))) el.innerText = value;
-        ids.set(el, { key: sharedItem ? sharedKey : key, id, value: fieldText(el) });
+        const current = fieldText(el);
+        ids.set(el, { key: sharedItem ? sharedKey : key, id, value: current });
         el.dataset.studioField = id;
         el.contentEditable = editing ? "true" : "false";
         el.spellcheck = editing;
+        sizeEmptyField(el, current);
       });
       if (migrate) persist(fields);
     }
@@ -108,6 +120,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
           const value = readStudioValue<Fields>(stored.key, {})[stored.id];
           if (typeof value === "string" && fieldText(field) !== value) field.innerText = value;
           stored.value = fieldText(field);
+          sizeEmptyField(field, stored.value);
           continue;
         }
         if (Array.from(record.addedNodes).some(node => node instanceof HTMLElement &&
@@ -127,6 +140,7 @@ export function useTextEdits(canvas: RefObject<HTMLElement | null>, page: string
       if (!field) return;
       const value = fieldText(el);
       if (field.value === value) return;
+      sizeEmptyField(el, value);
       // Merge only the modified field into the newest saved copy, even when
       // the user left this tab open while editing another one.
       const fields = { ...readStudioValue<Fields>(field.key, {}), [field.id]: value };
